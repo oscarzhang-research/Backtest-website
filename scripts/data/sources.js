@@ -109,6 +109,20 @@ async function bls(series) {
   return new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 }
 
+// Funds that distribute every month, early in the month (iShares bond funds). A month whose first week the download
+// covers without a distribution is flagged: Yahoo left some out in late 2026, and a missing one lowers the stored total
+// return by about 0.3% that day (the updater adds it if Yahoo posts it within the verification window).
+const MONTHLY_PAYERS = new Set(['TLT', 'IEF']);
+function missingDistributions(bars) {
+  const out = []; if (!bars.length) return out;
+  const first = bars[0].date, last = bars[bars.length - 1].date;
+  for (const m of new Set(bars.map(b => b.date.slice(0, 7)))) {
+    if (first > m + '-01' || last < m + '-08') continue; // the download does not cover the month's first week
+    if (!bars.some(b => b.div > 0 && b.date >= m + '-01' && b.date <= m + '-08')) out.push(m);
+  }
+  return out;
+}
+
 async function fetchAll(data, opts = {}) {
   const log = opts.log || (() => {});
   const now = opts.now || new Date();
@@ -130,6 +144,7 @@ async function fetchAll(data, opts = {}) {
     const x = src.etf[k]; const nd = x.bars.filter(b => b.div && b.date > isoOf(last - 45)).length;
     log(`  ${k} ${x.bars.length} bars${nd ? `, ${nd} dividend(s)` : ''}${x.splits.length ? `, splits ${x.splits.map(s => s.date + ' ' + s.ratio).join(', ')}` : ''}${x.orphanDivs.length ? `, dividends without a bar: ${x.orphanDivs.join(', ')}` : ''}`);
     if (x.orphanDivs.length) src.issues.push(`${k}: dividends on days without a bar (${x.orphanDivs.join(', ')}) were ignored`);
+    if (MONTHLY_PAYERS.has(k)) for (const m of missingDistributions(x.bars)) src.issues.push(`${k}: no distribution in the first week of ${m} in the download (a monthly payer): its total return may miss one`);
     await sleep(opts.delay == null ? 300 : opts.delay);
   }
 
@@ -169,4 +184,4 @@ async function fetchAll(data, opts = {}) {
   return src;
 }
 
-module.exports = { fetchAll, yahoo, treasury, bls, monthlyMean };
+module.exports = { fetchAll, yahoo, treasury, bls, monthlyMean, missingDistributions, MONTHLY_PAYERS };
