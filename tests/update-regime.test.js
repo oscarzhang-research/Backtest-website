@@ -28,7 +28,7 @@ function wstsBook() {
   const rows = []; let r = 1;
   const add = (vals) => { rows.push(`<row r="${r}">${vals.map((v, k) => (v == null ? '' : cell(col(k) + r, v))).join('')}</row>`); r++; };
   add(['January']);
-  for (let y = 1990; y <= 2020; y++) { add([y]); add(['Americas', ...Array(12).fill(500000)]); add(['Worldwide', ...Array.from({ length: 12 }, (_, m) => 1000000 + y * 1000 + m)]); }
+  for (let y = 1990; y <= 2020; y++) { add([y]); add(['Americas', ...Array(12).fill(500000)]); add(['Worldwide', ...Array.from({ length: 12 }, (_, m) => 1000000 + y * 1000 + m * 10000)]); } // months $10M apart
   // the running year: nine months, then the year-to-date total in the next column, like the WSTS file
   const nine = Array.from({ length: 9 }, (_, m) => 3000000 + m * 100000); add([2021]); add(['Worldwide', ...nine, nine.reduce((a, b) => a + b, 0)]);
   const sheet = `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`;
@@ -43,6 +43,37 @@ test('xlsx reader and the WSTS workbook: worldwide monthly sales in $ billions, 
   assert.equal(m.get('2021-09'), 3.8);
   assert.ok(!m.has('2021-10'), 'the year-to-date total is not October');
   assert.throws(() => S.parseWsts(buf, '3MMA'), /no sheet/);
+});
+
+// a workbook with both sheets, the running year (2021) having n months: the monthly sheet then has the year-to-date
+// total in the next column, and the 3MMA sheet an extra value there too
+function wstsBook2(n) {
+  const strings = ['Worldwide'];
+  const sst = `<sst>${strings.map(s => `<si><t>${s}</t></si>`).join('')}</sst>`;
+  const cell = (ref, v) => (typeof v === 'string' ? `<c r="${ref}" t="s"><v>${strings.indexOf(v)}</v></c>` : `<c r="${ref}"><v>${v}</v></c>`);
+  const col = (k) => String.fromCharCode(65 + k);
+  const sheet = (rowsOf) => { const rows = []; let r = 1; for (const vals of rowsOf) { rows.push(`<row r="${r}">${vals.map((v, k) => (v == null ? '' : cell(col(k) + r, v))).join('')}</row>`); r++; } return `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`; };
+  const month = (y, m) => 1000000 + (y - 1990) * 20000 + m * 1000; // in thousands of dollars
+  const mon = [], avg = [];
+  for (let y = 1990; y <= 2021; y++) {
+    const k = y < 2021 ? 12 : n, ms = Array.from({ length: k }, (_, m) => month(y, m + 1));
+    const a = ms.map((x, m) => (m >= 2 ? (x + ms[m - 1] + ms[m - 2]) / 3 : x));
+    mon.push([y], ['Worldwide', ...ms, ...(y === 2021 ? [ms.reduce((p, q) => p + q, 0)] : [])]);
+    avg.push([y], ['Worldwide', ...a, ...(y === 2021 ? [ms.reduce((p, q) => p + q, 0) / k] : [])]);
+  }
+  return zip({ 'xl/workbook.xml': '<workbook><sheets><sheet name="3MMA" sheetId="1" r:id="rId1"/><sheet name="Monthly Data" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+    'xl/sharedStrings.xml': sst, 'xl/worksheets/sheet1.xml': sheet(avg), 'xl/worksheets/sheet2.xml': sheet(mon) });
+}
+
+test('WSTS: the running year ends where its months end, from January on, in both sheets', () => {
+  for (const n of [1, 2, 3, 9]) {
+    const buf = wstsBook2(n), m1 = S.parseWsts(buf, 'Monthly Data'), m3 = S.parseWsts(buf, '3MMA', m1);
+    const last = (m) => [...m.keys()].pop();
+    assert.equal(last(m1), '2021-' + String(n).padStart(2, '0'), `monthly sheet, ${n} month(s): the year-to-date total is not a month`);
+    assert.equal(last(m3), last(m1), `3MMA sheet, ${n} month(s): cut where the monthly sheet ends`);
+    assert.equal(m1.get('2021-01'), 1.621, 'January in $ billions');
+  }
 });
 
 test('parsers: Fed EBP, Chicago Fed NFCI, BLS, multpl, Labor Department claims, Treasury', () => {

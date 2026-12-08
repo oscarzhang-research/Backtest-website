@@ -97,7 +97,9 @@ function parseClaimsCsv(txt) {
 
 // The WSTS Historical Billings Report (xlsx): sheet "3MMA" (or "Monthly Data"), a block per year — a row with the year,
 // then a row per region with January … December in thousands of US$. Returns 'YYYY-MM' -> worldwide sales in $ billions.
-function parseWsts(buf, sheetName) {
+// `months`: only these months (the 3MMA sheet is cut where the monthly sheet ends, whose year-to-date total is an exact
+// sum and so cannot pass for a month, even in January).
+function parseWsts(buf, sheetName, months) {
   const { readXlsx } = require('./xlsx.js');
   const wb = readXlsx(buf); const sh = wb.sheets.find(x => x.name.trim().toLowerCase() === sheetName.toLowerCase());
   if (!sh) throw new Error(`WSTS workbook: no sheet "${sheetName}" (sheets: ${wb.sheets.map(x => x.name).join(', ')})`);
@@ -107,12 +109,15 @@ function parseWsts(buf, sheetName) {
     if (typeof row[0] === 'number' && row[0] >= 1980 && row[0] <= 2100) { year = row[0]; continue; }
     if (year && typeof row[0] === 'string' && row[0].trim().toLowerCase() === 'worldwide') {
       // in the running year the year-to-date total follows the last month in the next column: stop at a value that is
-      // the sum of the months before it (or far above all of them)
+      // the sum of the months before it (exactly, in thousands of dollars, from February on; within 0.5% from March on),
+      // or far above all of them
       let sum = 0, max = 0;
       for (let m = 1; m <= 12; m++) {
         const x = row[m]; if (!(typeof x === 'number' && x > 0)) continue;
+        if (m > 1 && Math.abs(x - sum) <= Math.max(1, 1e-6 * sum)) break;
         if (m > 2 && (Math.abs(x - sum) <= 0.005 * sum || x > 2.5 * max)) break;
-        out.set(year + '-' + String(m).padStart(2, '0'), x / 1e6); sum += x; max = Math.max(max, x);
+        const key = year + '-' + String(m).padStart(2, '0'); if (months && !months.has(key)) break;
+        out.set(key, x / 1e6); sum += x; max = Math.max(max, x);
       }
     }
   }
@@ -148,15 +153,20 @@ function parseTreasuryCsv(txt, cols) {
   }
   return out;
 }
+// one file per year; a year that cannot be read (the new year's before its first observation, an outage) is skipped as
+// long as another was read
 async function treasuryCols(type, cols, years) {
-  const out = new Map();
+  const out = new Map(), issues = [];
   for (const y of years) {
-    const txt = await getText(`https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=${type}&field_tdr_date_value=${y}&page&_format=csv`);
-    for (const [d, o] of parseTreasuryCsv(txt, cols)) out.set(d, o);
+    try {
+      const txt = await getText(`https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=${type}&field_tdr_date_value=${y}&page&_format=csv`);
+      for (const [d, o] of parseTreasuryCsv(txt, cols)) out.set(d, o);
+    } catch (e) { issues.push(`${y}: ${e.message}`); }
     await sleep(200);
   }
-  if (!out.size) throw new Error(`Treasury ${type}: no observations`);
-  return new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  if (!out.size) throw new Error(`Treasury ${type}: no observations${issues.length ? ' (' + issues.join('; ') + ')' : ''}`);
+  const res = new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1))); res.issues = issues;
+  return res;
 }
 async function fetchRegime(prev, opts = {}) {
   const log = opts.log || (() => {});
@@ -178,6 +188,7 @@ async function fetchRegime(prev, opts = {}) {
   const curveFrom = prev && prev.m && prev.m.Y2 ? Math.max(1990, lastYear(prev.m.Y2) - 1) : 1990;
   log(`Treasury yield curve ${curveFrom}–:`);
   dl.curve = await optional('Treasury yield curve', () => treasuryCols('daily_treasury_yield_curve', ['3 Mo', '1 Yr', '2 Yr', '10 Yr'], years(curveFrom)));
+  for (const x of (dl.curve && dl.curve.issues) || []) dl.issues.push(`Treasury yield curve, year ${x}`);
   const realFrom = prev && prev.m && prev.m.RY10 ? Math.max(2003, lastYear(prev.m.RY10) - 1) : 2003;
   dl.real = await optional('Treasury real yields', async () => { const m = await treasuryCols('daily_treasury_real_yield_curve', ['10 YR'], years(realFrom)); return new Map([...m].map(([d, o]) => [d, o['10 YR']])); });
 
@@ -212,7 +223,8 @@ async function fetchRegime(prev, opts = {}) {
     const url = m[1].startsWith('http') ? m[1] : 'https://www.wsts.org' + m[1];
     const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) }); if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
     const buf = Buffer.from(await res.arrayBuffer());
-    return { url, m3: parseWsts(buf, '3MMA'), m1: parseWsts(buf, 'Monthly Data') };
+    const m1 = parseWsts(buf, 'Monthly Data');
+    return { url, m3: parseWsts(buf, '3MMA', m1), m1 };
   });
   log('Shiller CAPE (multpl.com):');
   dl.cape = await optional('CAPE', async () => { const m = parseMultpl(await getText('https://www.multpl.com/shiller-pe/table/by-month')); if (m.size < 100) throw new Error(`only ${m.size} months`); return m; });
