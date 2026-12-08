@@ -506,3 +506,12 @@ test('Treasury files: a year that cannot be read is skipped with a note, as long
     await assert.rejects(() => treasury('daily_treasury_bill_rates', '13 WEEKS BANK DISCOUNT', [2027]), /no observations \(2027: HTTP 404/);
   } finally { global.fetch = realFetch; }
 });
+
+test('a monthly payer without a distribution in a month the download covers is flagged', () => {
+  const { missingDistributions } = require('../scripts/data/sources.js');
+  const bar = (date, div = 0) => ({ date, close: 80, div });
+  const bars = [bar('2026-10-20'), bar('2026-10-30'), bar('2026-11-02', 0.3), bar('2026-11-16'), bar('2026-12-01'), bar('2026-12-02'), bar('2026-12-09')];
+  assert.deepEqual(missingDistributions(bars), ['2026-12'], 'November has one; October\'s first week is not covered');
+  assert.deepEqual(missingDistributions(bars.slice(0, -1)), [], 'December\'s first week not over in the download yet');
+  assert.deepEqual(missingDistributions(bars.map(b => (b.date === '2026-12-01' ? bar(b.date, 0.31) : b))), []);
+});
