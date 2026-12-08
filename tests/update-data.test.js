@@ -24,6 +24,16 @@ function truncate(data, k) {
   if (d.rfThrough && d.rfThrough > last) d.rfThrough = last;
   return d;
 }
+// How many sessions before the old last stored one (the data cut k sessions short) a test should alter a close: the
+// session nearest `back`, within [lo, hi], where every one of `keys` has a stored move on that session and the next.
+// An exactly flat stored day is a placeholder (the source had no bar when it was stored) that the updater fills in from
+// the download, so a test altering a close there would test that instead; on 2026-12-03 one landed on TLT's flat
+// 2026-11-16 and failed the daily update. `back` and the window are those of the verification rules being tested.
+function solidBack(keys, k, back, lo, hi) {
+  const ok = (b) => b >= lo && b <= hi && keys.every(key => { const r = DATA.etf[key].r, j = r.length - 1 - k - b; return j > 0 && r[j] !== 0 && r[j + 1] !== 0; });
+  for (let d = 0; d <= hi - lo; d++) { if (ok(back + d)) return back + d; if (ok(back - d)) return back - d; }
+  throw new Error(`no session with stored moves of ${keys} between ${lo} and ${hi} sessions back`);
+}
 // SPY goes ex-dividend on the third Friday of Mar/Jun/Sep/Dec (or the next session when that is a holiday)
 const exDateIn = (a, b) => { for (let d = a + 1; d <= b; d++) { const dt = new Date(d * 864e5); if (dt.getUTCDay() === 5 && dt.getUTCDate() >= 15 && dt.getUTCDate() <= 21 && [2, 5, 8, 11].includes(dt.getUTCMonth())) return true; } return false; };
 // A session's opening price on the scale of the stored total-return levels: the stored one where the data have it, else
@@ -118,7 +128,7 @@ test('a session that has not closed yet in New York is left out', () => {
 
 test('a download that disagrees with the stored returns stops the update', () => {
   const src = fixtures(N - 41, N - 1); const bars = src.etf.QQQ.bars;
-  const b = bars[bars.length - 12]; b.close *= 1.01; // 11 sessions back: inside the verification window
+  const b = bars[bars.length - 2 - solidBack(['QQQ'], 1, 10, 6, 18)]; b.close *= 1.01; // about 11 sessions back: inside the verification window
   assert.throws(() => applyUpdate(truncate(DATA, 1), src, { now: NOW }), /QQQ: return on/);
   const src2 = fixtures(N - 41, N - 1); src2.gspc.bars[src2.gspc.bars.length - 12].close += 1;
   assert.throws(() => applyUpdate(truncate(DATA, 1), src2, { now: NOW }), /\^GSPC close/);
@@ -128,7 +138,7 @@ test('a download that disagrees with the stored returns stops the update', () =>
 
 test('a dividend posted late is added to the stored return anywhere in the verification window', () => {
   const k = 2; const src = fixtures(N - 1 - k - 30, N - 1);
-  const bars = src.etf.TLT.bars; const late = bars[bars.length - 1 - k - 2]; // two sessions before the old last session
+  const bars = src.etf.TLT.bars; const late = bars[bars.length - 1 - k - solidBack(['TLT'], k, 2, 0, 4)]; // about two sessions before the old last session
   late.div = late.close * 0.004;
   const { data, report } = applyUpdate(truncate(DATA, k), src, { now: NOW });
   assert.equal(report.revisions.length, 1);
@@ -136,20 +146,21 @@ test('a dividend posted late is added to the stored return anywhere in the verif
   const j = codec.dayNum(late.date); const i = Core.days.indexOf(j); const o = data.etf.TLT;
   assert.equal(o.r[i - o.s - 1], DATA.etf.TLT.r[i - o.s - 1] + Math.round(0.004 * 1e6 * Core.S.TLT.v[i] / Core.S.TLT.v[i - 1]));
   // further back too, when the dividend accounts for the whole difference
-  const src2 = fixtures(N - 1 - k - 30, N - 1); const b2 = src2.etf.TLT.bars[src2.etf.TLT.bars.length - 1 - k - 10]; b2.div = b2.close * 0.004;
+  const b10 = solidBack(['TLT'], k, 10, 6, 18);
+  const src2 = fixtures(N - 1 - k - 30, N - 1); const b2 = src2.etf.TLT.bars[src2.etf.TLT.bars.length - 1 - k - b10]; b2.div = b2.close * 0.004;
   const r2 = applyUpdate(truncate(DATA, k), src2, { now: NOW }), i2 = Core.days.indexOf(codec.dayNum(b2.date));
   assert.deepEqual(r2.report.revisions.map(x => x.split(':')[0]), ['TLT ' + b2.date]);
   assert.match(r2.report.revisions[0], /posted late/);
   assert.equal(r2.data.etf.TLT.r[i2 - o.s - 1], DATA.etf.TLT.r[i2 - o.s - 1] + Math.round(0.004 * 1e6 * Core.S.TLT.v[i2] / Core.S.TLT.v[i2 - 1]));
   // a difference a dividend does not explain stops the update, as before
-  const src3 = fixtures(N - 1 - k - 30, N - 1); const b3 = src3.etf.TLT.bars[src3.etf.TLT.bars.length - 1 - k - 10]; b3.div = b3.close * 0.004; b3.close *= 1.002;
+  const src3 = fixtures(N - 1 - k - 30, N - 1); const b3 = src3.etf.TLT.bars[src3.etf.TLT.bars.length - 1 - k - b10]; b3.div = b3.close * 0.004; b3.close *= 1.002;
   assert.throws(() => applyUpdate(truncate(DATA, k), src3, { now: NOW }), /TLT: return on/);
 });
 
 test('a dividend the source no longer lists is kept, with a warning; a lower close is not mistaken for one', () => {
   // TLT and IEF in November 2026: Yahoo stopped listing their monthly distributions, so the download came out 0.40% lower
   // than the stored return on the ex-date
-  const k = 2, back = 9, t = truncate(DATA, k), o = t.etf.TLT, j = o.r.length - 1 - back; o.r[j] += 4000; // a 0.4% dividend
+  const k = 2, back = solidBack(['TLT'], k, 9, 6, 18), t = truncate(DATA, k), o = t.etf.TLT, j = o.r.length - 1 - back; o.r[j] += 4000; // a 0.4% dividend
   const { data, report } = applyUpdate(t, fixtures(N - 1 - k - 30, N - 1), { now: NOW });
   assert.equal(data.etf.TLT.r[j], o.r[j], 'the stored return keeps the dividend');
   assert.deepEqual(data.etf.TLT.r.slice(j + 1), DATA.etf.TLT.r.slice(j + 1));
@@ -162,7 +173,8 @@ test('a dividend the source no longer lists is kept, with a warning; a lower clo
 
 test('every fund and stock is checked before the update stops, so one cannot hide another', () => {
   const src = fixtures(N - 41, N - 1);
-  for (const key of ['QQQ', 'AMD']) { const bars = src.etf[key].bars; bars[bars.length - 12].close *= 1.01; }
+  const back = solidBack(['QQQ', 'AMD'], 1, 10, 6, 18);
+  for (const key of ['QQQ', 'AMD']) { const bars = src.etf[key].bars; bars[bars.length - 2 - back].close *= 1.01; }
   assert.throws(() => applyUpdate(truncate(DATA, 1), src, { now: NOW }), (e) => /QQQ: return on/.test(e.message) && /AMD: return on/.test(e.message));
 });
 
@@ -478,4 +490,19 @@ test('opening prices: added once from the whole history, then kept up with every
   assert.equal(applyUpdate(t, src, { now: NOW, live: true }).data.open, undefined);
   // validate() catches a series that does not reach the last session
   const bad = clone(data); bad.open.QQQ.r.pop(); assert.throws(() => validate(bad), /opening prices of QQQ/);
+});
+
+test('Treasury files: a year that cannot be read is skipped with a note, as long as another year was read', async () => {
+  // early January: the new year's file does not exist yet, but December's rates are still needed
+  const { treasury } = require('../scripts/data/sources.js');
+  const realFetch = global.fetch;
+  global.fetch = async (url) => (/csv\/2026\//.test(url)
+    ? { ok: true, status: 200, text: async () => 'Date,"13 WEEKS BANK DISCOUNT"\n12/31/2026,4.21\n12/30/2026,4.20\n' }
+    : { ok: false, status: 404, text: async () => '' });
+  try {
+    const m = await treasury('daily_treasury_bill_rates', '13 WEEKS BANK DISCOUNT', [2026, 2027]);
+    assert.deepEqual([...m], [['2026-12-30', 4.2], ['2026-12-31', 4.21]]);
+    assert.equal(m.issues.length, 1); assert.match(m.issues[0], /^2027: HTTP 404/);
+    await assert.rejects(() => treasury('daily_treasury_bill_rates', '13 WEEKS BANK DISCOUNT', [2027]), /no observations \(2027: HTTP 404/);
+  } finally { global.fetch = realFetch; }
 });

@@ -82,7 +82,7 @@ After every US market close (23:17 UTC: 19:17 in New York in summer, 18:17 in wi
 
 A session counts once it is 18:00 in New York, two hours after the close. If any step fails, nothing is committed and the site keeps the previous data. A failed scheduled or manual run opens an issue labelled `data-update-failure` (mentioning the repository owner, so GitHub sends an e-mail) or adds the failure to the one already open, quoting the failing step's log; the next successful run closes it. Independently, every page shows a red banner once a session is missing from the data at 20:00 New York time the next day, and the Methodology tab's *Data health* card lists each series' last date, the last eight update runs and the warnings of the latest data commits (read from GitHub's public API in the visitor's browser). To run it by hand: **Actions → Update market data → Run workflow** (tick *check only* to download and verify without committing). Locally: `node scripts/update-data.js --check`.
 
-Because the tests decide whether new data are committed, none of them may depend on where the newest session falls in the calendar: the freshness rules are tested for every possible newest session from 2025 through 2028 (an assumption of five sessions a week stopped the update in Thanksgiving week 2026), and a weekday without data after the last review of the calendar is reported rather than failed, since a closure outside the rules cannot be known in advance (add it to `Core.CLOSURES`). After each update the branch previewed at `/beta/` gets the same market data (and, when it has the bull/bear updater, its own series rebuilt), and every Pages deployment gives the preview the site's latest prices.
+Because the tests decide whether new data are committed, none of them may depend on where the newest session falls in the calendar: the freshness rules are tested for every possible newest session from 2025 through 2028 (an assumption of five sessions a week stopped the update in Thanksgiving week 2026), and a weekday without data after the last review of the calendar is reported rather than failed, since a closure outside the rules cannot be known in advance (add it to `Core.CLOSURES`). CI also runs the unit tests with the data ending on each of the last 20 sessions (`npm run test:rewind`), so a test that depends on where the newest session falls fails there first: one that altered a close a fixed number of sessions back stopped the update on 2026-12-03 when that day was a stored flat day. A Treasury year file that cannot be read (the new year's, before its first observation) is skipped with a warning rather than losing the other year. After each update the branch previewed at `/beta/` gets the same market data (and, when it has the bull/bear updater, its own series rebuilt), and every Pages deployment gives the preview the site's latest prices.
 
 ### Intraday prices
 
@@ -100,6 +100,7 @@ npm run serve            # http://127.0.0.1:8080/
 
 npm test                 # unit tests: data, calendar, metrics, engine, no-look-ahead, replications, data updaters, Bull/Bear
 npx playwright install chromium && npm run test:e2e   # renders every tab in a headless browser
+npm run test:rewind     # the unit tests with the data ending on each of the last 20 sessions
 ```
 
 ## Publishing on GitHub Pages
