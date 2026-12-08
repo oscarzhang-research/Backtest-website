@@ -11,7 +11,7 @@
   const t = (k, v) => I18N.t(k, v); const L = (o) => (o && typeof o === 'object' && ('zh' in o || 'en' in o) ? I18N.L(o) : o);
   const h = U.h; const zh = () => I18N.lang === 'zh';
   const fin = (x) => typeof x === 'number' && isFinite(x);
-  const RS = Object.assign({ pos: 'NDX', h: 252, tpl: 'NDX', fall: 0.2, dialFund: 'TQ3', dialPer: 'all', g: 'since2010', f3: 'TQ3', f3px: '', semiH: 252 }, U.store.get('regime', {}));
+  const RS = Object.assign({ page: 'now', pathsF: 'ix', score: 'NDX', stressF: 'TQ3', stressH: 63, pos: 'NDX', h: 252, tpl: 'NDX', fall: 0.2, dialFund: 'TQ3', dialPer: 'all', g: 'since2010', f3: 'TQ3', f3px: '', semiH: 252 }, U.store.get('regime', {}));
   const save = () => U.store.set('regime', RS);
   const OPEN = new Set(); // indicator cards left open, kept across re-renders
   const V = {};
@@ -324,7 +324,7 @@
       const lvl = k === 'SPX' ? Core.spxPrice[i] : x.v[i], vp = volPctl(k, x.vol[i]);
       wrap.appendChild(h('div', { class: 'card rg-idx' },
         h('div', { class: 'card-head' }, h('h3', null, nm(k)), h('span', { class: 'sub' }, iso(i))),
-        h('div', { class: 'rg-big ' + U.signCls(P.dd) }, pct(P.dd, 1), h('small', null, zh() ? `距 ${iso(P.pk)} 的历史高点` : `from the ${iso(P.pk)} high`)),
+        h('div', { class: 'rg-big ' + U.signCls(P.dd) }, pct(P.dd, 1), h('small', null, zh() ? `距 ${iso(P.pk)} 的${P.ath ? '历史' : '本轮'}高点` : `from the ${iso(P.pk)} ${P.ath ? 'all-time' : 'cycle'} high`)),
         h('div', { class: 'rg-chips' }, h('span', { class: 'rg-phase p-' + P.phase }, L(PHASE[P.phase])), h('span', { class: 'rg-tpl t-' + T.code }, L(desc[T.code]))),
         h('p', { class: 'small ink2' }, phaseWhy(P)),
         ruler(P),
@@ -738,23 +738,241 @@
         h('li', null, zh() ? '只用当时能拿到的数据：月度、周度数据按发布时滞处理；会修订的序列（失业率、信用利差、NFCI）用的是今天的版本，会让历史统计偏乐观。' : 'Only what was known at the time: monthly and weekly data with their publication lags; revised series (unemployment, credit spreads, NFCI) are today’s versions, which flatters the history.'),
         h('li', null, zh() ? '独立样本很少：熊市只有个位数，统计用分块重抽的区间并标出独立时段数；2000–02 年一次往往主导全样本，所以回测都按年代分开看。' : 'Few independent samples: bear markets number in single digits, so intervals come from block resampling with the number of separate stretches shown; 2000–02 alone often drives the whole history, hence the split by era.'),
         h('li', null, zh() ? '阈值取自研究报告与文献（信用利差阈值是对报告口径的换算），没有在本站数据上调参。' : 'Thresholds come from the reports and the literature (the credit threshold translates the reports’ one); none were tuned on these data.'),
+        h('li', null, zh() ? '牛熊周期从“本轮高点”量起：上一次熊市低点确认之后的最高收盘，不一定是历史最高——这样长期低于旧高点期间的熊市（如纳指 2007–09 年、费半 2008 年）也单独计入。' : 'The bull/bear cycle is measured from the cycle’s peak: the highest close since the last bear market’s low was confirmed, not necessarily the all-time high, so bear markets during long stretches below an old high (the Nasdaq-100 in 2007–09, semiconductors in 2008) count on their own.'),
         h('li', null, zh() ? '统计描述历史上的条件分布，不是预测，也不是投资建议。' : 'The statistics describe past conditional distributions; they are not forecasts and not advice.')),
       issues.length ? h('div', { class: 'callout warn small' }, (zh() ? '最近一次更新没能下载：' : 'Not downloaded in the last update: ') + issues.join(SEP())) : null,
       h('div', { class: 'table-wrap', style: { marginTop: '8px' } }, h('table', { class: 'data' }, h('thead', null, h('tr', null, h('th', null, zh() ? '序列' : 'Series'), h('th', null, zh() ? '来源' : 'Source'), h('th', null, zh() ? '起' : 'From'), h('th', null, zh() ? '止' : 'To'), h('th', null, zh() ? '观测数' : 'Observations'))), h('tbody', null, rows)))));
   }
+
+  // ======================================================================================================================
+  // ---------- 0. today in a few lines ----------
+  function summarySection(host) {
+    const i = last(), al = R.alertsAt(i), r = Core.rfAnn[i], lines = [];
+    const conv = (P) => { const C = R.conversion(P.key); if (!C) return null; const row = C.rows.filter(z => z.d <= -P.mdd + 1e-9).pop(); return row && row.n ? row : null; };
+    for (const k of ['SPX', 'NDX', 'SOX']) {
+      const P = R.position(k); if (!P) continue; const x = R.measures(k), cv = conv(P);
+      let s = zh() ? `${b(nm(k))}：${b(L(PHASE[P.phase]))}。距${P.ath ? '历史' : '本轮'}高点 ${pct(P.dd, 1)}，本轮最深 ${pct(P.mdd, 1)}（${iso(P.lo)}）` : `${b(nm(k))}: ${b(L(PHASE[P.phase]))}. ${pct(P.dd, 1)} from the ${P.ath ? 'all-time' : 'cycle'} high, ${pct(P.mdd, 1)} at the deepest (${iso(P.lo)})`;
+      if (P.phase === 'bear' || P.phase === 'newbull') s += zh() ? `，已从低点反弹 ${pct(P.reb, 1, true)}（涨到 +20% 是常用的熊市结束线）。` : `, ${pct(P.reb, 1, true)} off the low (a 20% rise is the usual end of a bear market).`;
+      else s += zh() ? `，再跌 ${pct(-P.toBear, 1)} 跌破熊市线。` : `; ${pct(-P.toBear, 1)} more would cross the bear line.`;
+      if (cv && P.mdd > -P.Ln.bear) s += zh() ? ` ${Core.year[R.conversion(k).from]} 年以来跌到 ${pct(cv.d, 1)} 以上的 ${cv.n} 次下跌，${cv.bear} 次最终跌破熊市线。` : ` Since ${Core.year[R.conversion(k).from]}, ${cv.bear} of the ${cv.n} falls that reached ${pct(cv.d, 1)} went on to cross it.`;
+      const rid = rtGroup(P), G = rid ? P.g[rid] : null, imp = G && G.n >= 4 ? R.impliedFromToday(P, G.med) : NaN;
+      if (G && G.n) s += zh() ? ` 当时警报同样不多的同等下跌，最终中位 ${pct(G.med, 0)}${fin(imp) ? `（从今天再跌约 ${pct(-imp, 0)}）` : ''}。` : ` Falls as deep with as few alerts at the time ended at a median of ${pct(G.med, 0)}${fin(imp) ? ` (about ${pct(-imp, 0)} more from today)` : ''}.`;
+      lines.push(s);
+    }
+    lines.push(zh() ? `${b('宏观')}：结构性熊市警报 ${al.lit}/${al.known}${al.lit === 0 ? '——失业、初请、信用利差和收益率曲线都未亮，还看不到衰退或信用危机；但在下跌早期，这些信号区分不了深浅' : al.lit >= 3 ? '——衰退与信用信号齐亮，是历史上最深的熊市情景' : '——已有信号亮灯，深熊的可能上升'}。` : `${b('Macro')}: structural-bear alerts ${al.lit} of ${al.known}${al.lit === 0 ? ' — unemployment, claims, credit spreads and the curve are all quiet: no recession or credit crisis in sight; early in a fall, though, they cannot tell deep from shallow' : al.lit >= 3 ? ' — recession and credit signals together: historically the deepest bear markets' : ' — some are lit: a deep bear market has become more likely'}.`);
+    const vx = (k) => { const x = R.measures(k); return x ? x.vol[x.e] : NaN; }, gear = (f) => { const d = R.dial(f), x = R.measures(R.VOL_RULE[f].idx); return d && x ? d.g[x.e] : -1; };
+    const gname = (g) => (g === 3 ? (zh() ? '3 倍' : '3×') : g === 2 ? (zh() ? '2 倍' : '2×') : g === 1 ? (zh() ? '1 倍' : '1×') : g === 0 ? (zh() ? '国库券' : 'T-bills') : '—');
+    const vN = vx('NDX'), vS = vx('SOX'), pN = volPctl('NDX', vN), be = R.breakEven(vN, r, 0.01);
+    lines.push(zh() ? `${b('波动与杠杆')}：纳指 20 日波动 ${pct(vN, 0)}${fin(pN) ? `（2010 年以来第 ${Math.round(pN * 100)} 百分位）` : ''}、费半 ${pct(vS, 0)}。这样的波动下纳指一年要涨 ${pct(be, 0)} 以上，3 倍才跑得赢 1 倍；刻度盘：TQQQ ${gname(gear('TQ3'))}、SOXL ${gname(gear('SX3'))}。` : `${b('Volatility and leverage')}: Nasdaq-100 20-day volatility ${pct(vN, 0)}${fin(pN) ? ` (${Math.round(pN * 100)}th percentile since 2010)` : ''}, semiconductors ${pct(vS, 0)}. At this volatility the Nasdaq-100 must gain more than ${pct(be, 0)} a year for 3× to beat 1×; the dial: TQQQ ${gname(gear('TQ3'))}, SOXL ${gname(gear('SX3'))}.`);
+    const V = R.cape10(); if (V) lines.push(zh() ? `${b('估值')}：CAPE ${V.now.toFixed(1)}，高于 1881 年以来 ${pct(V.pctl, 0)} 的月份；按 CAPE 与此后十年实际回报的历史关系，标普未来十年实际年化约 ${pct(V.fitNow, 0)}（${pct(V.lo, 0)} 至 ${pct(V.hi, 0)}）。估值说明的是长期回报和下跌可能有多深，不是时点。` : `${b('Valuation')}: CAPE ${V.now.toFixed(1)}, above ${pct(V.pctl, 0)} of months since 1881; on its historical link with the next ten years, about ${pct(V.fitNow, 0)} a year after inflation for the S&P 500 (${pct(V.lo, 0)} to ${pct(V.hi, 0)}). Valuation speaks to long-run returns and how deep a fall can go, not timing.`);
+    // the nearest triggers
+    const trig = [];
+    for (const k of ['SPX', 'NDX']) { const P = R.position(k); if (P && fin(P.toBear) && P.toBear > -0.08) trig.push(zh() ? `${nm(k)} 跌破熊市线（还差 ${pct(P.toBear, 1)}）` : `${nm(k)} crossing the bear line (${pct(P.toBear, 1)} away)`); }
+    for (const k of ['NDX', 'SOX']) { const P = R.position(k); if (P && (P.phase === 'bear') && P.reb < 0.2) trig.push(zh() ? `${nm(k)} 从低点反弹 20%（还差 ${pct(P.toNewBull, 1, true)}）` : `${nm(k)} 20% off its low (${pct(P.toNewBull, 1, true)} away)`); }
+    for (const f of ['TQ3', 'SX3']) { const Pv = R.VOL_RULE[f], g = R.volGear(f), x = R.measures(Pv.idx); if (g && x && g[x.e] === 1) trig.push(zh() ? `${FUND[f]} 回到 3 倍：${nm(Pv.idx)} 20 日波动降到 ${pct(Pv.lo, 0)}（现在 ${pct(x.vol[x.e], 0)}）` : `${FUND[f]} back to 3×: ${nm(Pv.idx)} 20-day volatility below ${pct(Pv.lo, 0)} (now ${pct(x.vol[x.e], 0)})`); }
+    if (al.lit < 2) trig.push(zh() ? `结构性熊市警报亮到 2 项（现在 ${al.lit}）` : `structural-bear alerts reaching two (now ${al.lit})`);
+    lines.push((zh() ? `${b('最近要盯的')}：` : `${b('Watch next')}: `) + trig.map(U.esc).join(SEP()) + (zh() ? '。' : '.'));
+    // the read in one line
+    const ph = ['SPX', 'NDX', 'SOX'].map(k => (R.position(k) || {}).phase), falling = ph.some(p => p === 'edge' || p === 'bear'), hiVol = fin(pN) && pN >= 0.8;
+    const verdict = al.lit >= 3 ? { zh: '衰退与信用信号齐亮：历史上最深、最久的熊市情景；杠杆退到国库券是刻度盘的规则。', en: 'Recession and credit signals together: historically the deepest, longest bear markets; the dial’s rule is T-bills.' }
+      : falling && al.lit <= 1 ? { zh: `下跌仍在进行、宏观尚未恶化：基准情景是估值或政策型调整，最终深浅取决于会不会出现衰退或信用信号${hiVol ? '；波动处在高位，3 倍的波动损耗很重' : ''}。历史上这类状态之后一年多数更高，但尾部很深——不猜底，按上面的触发条件和波动调整杠杆。`, en: `A fall under way without a macro deterioration: the base case is a valuation or policy correction, and how deep it goes depends on whether recession or credit signals appear${hiVol ? '; volatility is high, so the 3× drain is heavy' : ''}. A year on, such states were mostly higher, but the tails are deep — rather than guess the bottom, adjust leverage by the triggers and volatility above.` }
+      : falling ? { zh: '下跌中、已有宏观信号亮灯：深熊的可能上升，按警报级别降低杠杆。', en: 'Falling with some macro signals lit: a deep bear market has become more likely; lower leverage by the alert level.' }
+      : { zh: '牛市阶段：下跌风险看顶部迹象与估值，杠杆看波动。', en: 'A bull market: for the risk of a fall watch the signs of a top and valuation; for leverage, volatility.' };
+    host.appendChild(card('rg-sum', { zh: '今日综述', en: 'Today in brief' }, { zh: '把下面各部分的读数连起来；是读数和历史统计，不是预测，也不是投资建议', en: 'The readings below, joined up: readings and past statistics, not a forecast or advice' },
+      h('ul', { class: 'rg-list rg-sum' }, lines.map(s => h('li', { html: s }))),
+      take((zh() ? '读法：' : 'In short: ') + U.esc(L(verdict)))));
+  }
+
+  // ---------- 2b. this fall against past ones, and what followed ----------
+  function pathsSection(host) {
+    const k = RS.pos, A = R.analogs(k); const title = { zh: '这一轮下跌与历史路径', en: 'This fall and the paths of past ones' };
+    const ctl = h('div', { class: 'controls' }, U.ctl(zh() ? '指数' : 'Index', U.seg('rgPaths', [['SPX', nm('SPX')], ['NDX', nm('NDX')], ['SOX', nm('SOX')]], k, (v) => { RS.pos = v; save(); App.renderView('regime'); })),
+      A && A.P.f3 ? U.ctl(zh() ? '其后走势看' : 'After: show', U.seg('rgPathsF', [['ix', nm(k)], ['fx', FUND[A.P.f3] + '*']], RS.pathsF, (v) => { RS.pathsF = v; save(); App.renderView('regime'); })) : null);
+    if (!A || !A.peak.length) { host.appendChild(card('rg-paths', title, null, ctl, h('p', { class: 'note' }, zh() ? '没有足够的历史下跌可比。' : 'Too few past falls to compare.'))); return; }
+    const P = A.P, useF = RS.pathsF === 'fx' && P.f3, el1 = h('div', { class: 'chart' }), el2 = h('div', { class: 'chart' });
+    const draw = () => {
+      const tk = U.tokens(), c1 = U.chart(el1), c2 = U.chart(el2); if (!c1 || !c2) return;
+      const line = (name, pts, col, w, op) => ({ name, type: 'line', showSymbol: false, data: pts, lineStyle: { width: w, color: col, opacity: op }, itemStyle: { color: col }, emphasis: { focus: 'series' } });
+      const yr = (z) => String(Core.year[z.pk]);
+      const s1 = A.peak.map(({ z, pts }) => line(yr(z) + (z.recession ? (zh() ? '（衰退）' : ' (recession)') : ''), pts.map((y, t) => [t, y]), z.recession ? tk.s[2] : tk.s[1], 1.1, 0.55));
+      s1.push(line(zh() ? '本轮' : 'This fall', A.nowPeak.map((y, t) => [t, y]), tk.accent, 3, 1));
+      c1.setOption(U.baseOpt(tk, { grid: { left: 8, right: 16, top: 14, bottom: 30, containLabel: true }, legend: { show: false },
+        tooltip: { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => `${p.seriesName}<br>${zh() ? '高点后第' : 'session'} ${p.data[0]}${zh() ? ' 个交易日' : ' after the peak'}: <b>${pct(p.data[1], 1)}</b>` },
+        xAxis: { type: 'value', min: 0, max: Math.max(A.nowPeak.length + 20, Math.min(A.L, Math.max(...A.peak.map(q => q.pts.length)))), name: zh() ? '高点之后的交易日' : 'Sessions after the peak', nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
+        yAxis: U.valAxis(tk, { max: 0, axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => pct(v, 0) } }), series: s1 }), true);
+      const key = useF ? 'fx' : 'ix', band = useF ? A.bandF : A.bandI, nowP = useF ? A.nowFund : A.nowFwd;
+      const s2 = A.fwd.map(({ z, ix, fx }) => line(yr(z), (useF ? fx : ix).map((y, t) => [t, y]).filter(p => fin(p[1])), z.recession ? tk.s[2] : tk.s[1], 1, 0.45));
+      const lo = [], hi = [], md = []; band.forEach((q, t) => { if (q) { lo.push([t, q[0]]); md.push([t, q[1]]); hi.push([t, q[2]]); } });
+      if (md.length) {
+        // the middle half as one polygon: up the upper quartile, back down the lower one
+        s2.push({ name: zh() ? '中间一半' : 'middle half', type: 'custom', silent: true, data: [[0, 0]], z: 1, tooltip: { show: false },
+          renderItem: (params, api) => (params.dataIndex ? null : { type: 'polygon', shape: { points: hi.concat(lo.slice().reverse()).map(p => api.coord(p)) }, style: { fill: tk.ink2, opacity: 0.13 } }) });
+        s2.push(line(zh() ? '中位' : 'median', md, tk.ink, 2.2, 0.9));
+      }
+      s2.push(line(zh() ? '本轮（从低点起）' : 'This fall (from its low)', nowP.map((y, t) => [t, y]).filter(p => fin(p[1])), tk.accent, 3, 1));
+      c2.setOption(U.baseOpt(tk, { grid: { left: 8, right: 16, top: 14, bottom: 30, containLabel: true }, legend: { show: false },
+        tooltip: { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => (p.seriesName === 'q1' ? '' : `${p.seriesName}<br>${zh() ? '第' : 'session'} ${p.data[0]}${zh() ? ' 个交易日' : ''}: <b>${pct(p.data[1], 1, true)}</b>`) },
+        xAxis: { type: 'value', min: 0, max: A.H, name: zh() ? `跌到 ${pct(-P.depth, 1)} 之后的交易日` : `Sessions after reaching ${pct(-P.depth, 1)}`, nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
+        yAxis: U.valAxis(tk, { axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => pct(v, 0, true) } }), series: s2 }), true);
+    };
+    const at = (t) => { const q = (useF ? A.bandF : A.bandI)[t]; const xs = A.fwd.map(f => (useF ? f.fx : f.ix)[t]).filter(fin); return { q, n: xs.length, min: xs.length ? Math.min(...xs) : NaN, max: xs.length ? Math.max(...xs) : NaN, med: R.quant(xs, 0.5), up: xs.length ? xs.filter(y => y > 0).length : 0 }; };
+    const rows = [[21, zh() ? '1 个月' : '1 month'], [63, zh() ? '3 个月' : '3 months'], [126, zh() ? '6 个月' : '6 months'], [252, zh() ? '12 个月' : '12 months']].map(([t, lab]) => { const s = at(t); return h('tr', null, h('td', null, lab), h('td', null, s.n), h('td', { class: U.signCls(s.med) }, s.n ? pct(s.med, 0, true) : '—'), h('td', null, s.q ? `${pct(s.q[0], 0, true)} … ${pct(s.q[2], 0, true)}` : '—'), h('td', { class: 'neg' }, s.n ? pct(s.min, 0, true) : '—'), h('td', { class: 'pos' }, s.n ? pct(s.max, 0, true) : '—'), h('td', null, s.n ? `${s.up}/${s.n}` : '—')); });
+    host.appendChild(card('rg-paths', title, { zh: `${sinceYr(P)} 年以来跌到至少 ${pct(-P.depth, 1)} 的 ${A.peak.length} 次下跌（蓝色无衰退、橙色伴随衰退，粗线是本轮）`, en: `The ${A.peak.length} falls since ${sinceYr(P)} that reached at least ${pct(-P.depth, 1)} (blue without a recession, orange with one; the thick line is this fall)` }, ctl,
+      h('h4', { class: 'sh-h4' }, zh() ? '从高点算起：本轮走到了哪里' : 'From the peak: where this fall stands'), el1,
+      h('h4', { class: 'sh-h4', style: { marginTop: '12px' } }, zh() ? `跌到这个深度之后：${useF ? FUND[P.f3] + '*' : nm(k)} 的走势` : `After reaching this depth: ${useF ? FUND[P.f3] + '*' : nm(k)}`), el2,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? '其后' : 'After', zh() ? '次数' : 'Falls', zh() ? '中位' : 'Median', zh() ? '中间一半' : 'Middle half', zh() ? '最差' : 'Worst', zh() ? '最好' : 'Best', zh() ? '上涨' : 'Higher'].map(s => h('th', null, s)))), h('tbody', null, rows))),
+      noteP({ zh: '下跌从本轮高点（上一次熊市低点确认后的最高收盘，不一定是历史最高）量起。上图每条线是一次下跌，画到收复高点或 750 个交易日为止；下图从每次下跌第一次跌到本轮深度的那天起，画此后一年的价格变化（3 倍基金为含分红总回报，上市前为模拟），中位和中间一半在 5 次以上时画出。粗线是本轮：上图从高点起，下图从本轮低点起。样本很少，看的是可能的范围，不是预测。', en: 'Falls are measured from the cycle’s peak (the highest close since the last bear market’s low was confirmed, not necessarily the all-time high). Top: each line is a fall, drawn to its recovery or 750 sessions. Bottom: from the day each fall first reached this fall’s depth, the year that followed (price; the 3× fund as total return, simulated before launch); the median and middle half from five falls on. The thick line is this fall: from its peak above, from its low below. Few cases: a range of what happened, not a forecast.' })));
+    requestAnimationFrame(() => { try { draw(); } catch (e) { console.error(e); } });
+  }
+
+  // ---------- 2c. how often a fall turned into a bear market, and the phases over time ----------
+  function convSection(host) {
+    const k = RS.pos, C = R.conversion(k), P = R.position(k), O = R.phaseOutcomes(k, 126); const title = { zh: '跌到多深会变成熊市：阶段与转换', en: 'When a fall becomes a bear market: phases and transitions' };
+    const ctl = h('div', { class: 'controls' }, U.ctl(zh() ? '指数' : 'Index', U.seg('rgConv', [['SPX', nm('SPX')], ['NDX', nm('NDX')], ['SOX', nm('SOX')]], k, (v) => { RS.pos = v; save(); App.renderView('regime'); })));
+    if (!C || !P || !O) { host.appendChild(card('rg-conv', title, null, ctl, h('p', { class: 'note' }, zh() ? '没有数据。' : 'No data.'))); return; }
+    const cur = C.rows.filter(z => z.d <= -P.mdd + 1e-9).pop();
+    const tC = h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? '下跌到过' : 'Fell at least', zh() ? '次数' : 'Falls', zh() ? '最终跌破熊市线' : 'Went on to the bear line', zh() ? '比例' : 'Share', zh() ? '其中伴随衰退' : 'Of which with a recession'].map(s => h('th', null, s)))),
+      h('tbody', null, C.rows.map(z => h('tr', { class: cur && z.d === cur.d ? 'rg-cur' : '' }, h('td', null, pct(-z.d, 1), cur && z.d === cur.d ? h('span', { class: 'rg-state on', style: { marginLeft: '6px' } }, zh() ? '本轮' : 'this fall') : null), h('td', null, z.n), h('td', null, z.bear), h('td', null, pct(z.share, 0)), h('td', null, z.rec))))));
+    // the phases over time
+    const el = h('div', { class: 'chart' }), runs = R.phaseRuns(k).filter(r => r[1] >= C.from && r[2] >= 2);
+    const draw = () => {
+      const c = U.chart(el); if (!c) return; const tk = U.tokens(), a = R.A[k], x = R.measures(k); const pts = []; for (let q = Math.max(C.from, x.s); q <= x.e; q += 2) pts.push([ts(q), a.sig[q]]); pts.push([ts(x.e), a.sig[x.e]]);
+      const col = { 2: tk.s[4], 3: tk.s[2], 4: tk.s[3] };
+      const area = (p) => runs.filter(r => r[2] === p).map(r => [{ xAxis: ts(Math.max(r[0], C.from)), itemStyle: { color: col[p], opacity: 0.22 } }, { xAxis: ts(r[1]) }]);
+      const mk = (p, name) => ({ name, type: 'line', data: [], itemStyle: { color: col[p] }, lineStyle: { color: col[p] }, markArea: { silent: true, label: { show: false }, data: area(p) } });
+      c.setOption(U.baseOpt(tk, { legend: legendOpt(tk), grid: { left: 8, right: 16, top: 34, bottom: 8, containLabel: true },
+        tooltip: { trigger: 'axis', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, valueFormatter: (v) => U.num(v, 0) },
+        xAxis: U.timeAxis(tk), yAxis: U.valAxis(tk, { type: 'log', axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => U.num(v, 0) } }),
+        series: [U.lineSeries(nm(k), pts, tk.ink2, { lineStyle: { width: 1.2, color: tk.ink2 } }), mk(2, L(PHASE.edge)), mk(3, L(PHASE.bear)), mk(4, L(PHASE.newbull))] }), true);
+    };
+    const curP = R.PHASES.indexOf(P.phase);
+    const tO = h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? '阶段' : 'Phase', zh() ? '日子占比' : 'Share of days', zh() ? '独立时段' : 'Stretches', zh() ? '6 个月内进入熊市' : 'Into a bear market within 6 months', zh() ? '6 个月内创历史新高' : 'New all-time high within 6 months', zh() ? '6 个月后（中位）' : '6 months on (median)', zh() ? '6 个月后上涨' : 'Higher 6 months on'].map(s => h('th', null, s)))),
+      h('tbody', null, (() => { const tot = O.reduce((s0, o) => s0 + o.n, 0); return O.map(o => h('tr', { class: o.p === curP ? 'rg-cur' : '' }, h('td', null, L(PHASE[o.name]), o.p === curP ? h('span', { class: 'rg-state on', style: { marginLeft: '6px' } }, zh() ? '现在' : 'now') : null), h('td', null, pct(o.n / Math.max(1, tot), 0)), h('td', null, o.runs),
+        h('td', null, o.name === 'bear' ? (zh() ? `（从低点反弹 20%：${pct(o.newbull, 0)}）` : `(20% off the low: ${pct(o.newbull, 0)})`) : pct(o.bear, 0)), h('td', null, pct(o.high, 0)), h('td', { class: U.signCls(o.med) }, pct(o.med, 1, true)), h('td', null, pct(o.up, 0)))); })())));
+    const lag = R.quant(C.lag, 0.5);
+    host.appendChild(card('rg-conv', title, { zh: `${Core.year[C.from]} 年以来；按本轮高点（上一次熊市低点确认后的最高收盘）量`, en: `Since ${Core.year[C.from]}; measured from the cycle’s peak (the highest close since the last bear market’s low was confirmed)` }, ctl,
+      take(cur ? (zh() ? `${b(nm(k))} 本轮最深 ${b(pct(P.mdd, 1))}：历史上跌到 ${pct(-cur.d, 1)} 以上的 ${cur.n} 次下跌，${b(cur.bear + ' 次')}最终跌破 ${pct(-P.Ln.bear, 0)} 的熊市线（${pct(cur.share, 0)}）${P.mdd <= -P.Ln.bear ? '——本轮已经跌破' : ''}。跌破回调线之后，跌破熊市线的那些中位只用了 ${fin(lag) ? Math.round(lag) : '—'} 个交易日：转换往往很快。` : `${b(nm(k))} has fallen ${b(pct(P.mdd, 1))} at the deepest: of the ${cur.n} past falls that reached ${pct(-cur.d, 1)}, ${b(String(cur.bear))} went on to the ${pct(-P.Ln.bear, 0)} bear line (${pct(cur.share, 0)})${P.mdd <= -P.Ln.bear ? ' — this one already has' : ''}. Those that did crossed it a median of ${fin(lag) ? Math.round(lag) : '—'} sessions after the correction line: the turn tends to be quick.`)
+        : (zh() ? `${b(nm(k))} 本轮最深 ${pct(P.mdd, 1)}，还没到回调线（${pct(-P.Ln.corr, 0)}）。` : `${b(nm(k))} is ${pct(P.mdd, 1)} down at the deepest, short of the correction line (${pct(-P.Ln.corr, 0)}).`)),
+      tC, h('h4', { class: 'sh-h4', style: { marginTop: '12px' } }, zh() ? '阶段的历史（阴影：黄色回调区、红色熊市、绿色新牛市）' : 'The phases over time (shaded: amber correction, red bear, green new bull)'), el,
+      h('h4', { class: 'sh-h4', style: { marginTop: '12px' } }, zh() ? '每个阶段之后的 6 个月' : 'The six months after each phase'), tO,
+      noteP({ zh: '阶段规则：回调线（标普和纳指 10%、费半 15%）与熊市线（20%、费半 30%）从本轮高点量起；熊市的低点以反弹（标普 30%、纳指 60%、费半 40%）或收复高点确认，之后开始新一轮；从低点反弹 20% 到收复熊市前高点之间是“新牛市”。“日子占比”和“之后”按交易日统计，相邻的日子高度相关，独立时段数才是有效样本。', en: 'Phase rules: the correction line (10% for the S&P 500 and the Nasdaq-100, 15% for semiconductors) and the bear line (20%, 30%) are measured from the cycle’s peak; a bear market’s low is confirmed by a rise (30% for the S&P 500, 60% for the Nasdaq-100, 40% for semiconductors) or a close above the peak, and a new cycle starts there; from 20% off the low until the old peak is regained is a “new bull market”. The shares and outcomes count sessions; neighbouring sessions are closely related, so the number of stretches is the real sample.' })));
+    requestAnimationFrame(() => { try { draw(); } catch (e) { console.error(e); } });
+  }
+
+  // ---------- 2d. bull markets: age and size ----------
+  function bullsSection(host) {
+    const k = RS.pos, B = R.bulls(k); const title = { zh: '牛市的年龄与涨幅', en: 'Bull markets: age and size' };
+    const ctl = h('div', { class: 'controls' }, U.ctl(zh() ? '指数' : 'Index', U.seg('rgBulls', [['SPX', nm('SPX')], ['NDX', nm('NDX')], ['SOX', nm('SOX')]], k, (v) => { RS.pos = v; save(); App.renderView('regime'); })));
+    if (!B || !B.list.length) { host.appendChild(card('rg-bulls', title, null, ctl, h('p', { class: 'note' }, zh() ? '没有数据。' : 'No data.'))); return; }
+    const yrs = (d) => (d / 365.25).toFixed(1);
+    const rows = B.list.slice().reverse().map(z => h('tr', { class: z.running ? 'rg-cur' : '' }, h('td', null, iso(z.s)), h('td', null, z.running ? (zh() ? `至今（高点 ${iso(z.e)}）` : `running (high ${iso(z.e)})`) : iso(z.e)), h('td', null, yrs(z.days) + (zh() ? ' 年' : ' y')), h('td', { class: 'pos' }, pct(z.gain, 0, true)), h('td', { class: 'neg' }, pct(z.mdd, 0)), h('td', null, z.running ? '—' : z.endsInRecession ? (zh() ? '是' : 'yes') : (zh() ? '否' : 'no'))));
+    const cu = B.cur;
+    const words = cu ? (zh() ? `本轮牛市（${iso(cu.s)} 熊市低点起）已 ${b(yrs(cu.days) + ' 年')}、到高点涨 ${b(pct(cu.gain, 0, true))}：比 ${pct(cu.agePct, 0)} 已结束的牛市更久，比 ${pct(cu.gainPct, 0)} 更大。持续到这么久的 ${cu.older} 次牛市里，${pct(cu.endWithinYear, 0)} 在接下来一年内结束。已结束牛市的中位：${yrs(B.medDays)} 年、${pct(B.medGain, 0, true)}。牛市不会因为“老了”就结束：年龄和涨幅本身预示不了顶部，结束它们的多是衰退、加息或估值。` : `This bull market (from the ${iso(cu.s)} low) is ${b(yrs(cu.days) + ' years')} old and was up ${b(pct(cu.gain, 0, true))} at its high: older than ${pct(cu.agePct, 0)} of finished ones and bigger than ${pct(cu.gainPct, 0)}. Of the ${cu.older} that lasted this long, ${pct(cu.endWithinYear, 0)} ended within the next year. Finished ones: ${yrs(B.medDays)} years and ${pct(B.medGain, 0, true)} at the median. Bull markets do not die of old age: age and size say little about the top; recessions, rate rises or valuations end them.`)
+      : (zh() ? `${nm(k)} 现在处在熊市中；上一轮牛市 ${iso(B.done[B.done.length - 1].s)} 至 ${iso(B.done[B.done.length - 1].e)}，${yrs(B.done[B.done.length - 1].days)} 年、${pct(B.done[B.done.length - 1].gain, 0, true)}。已结束牛市的中位：${yrs(B.medDays)} 年、${pct(B.medGain, 0, true)}。` : `${nm(k)} is in a bear market; the last bull market ran from ${iso(B.done[B.done.length - 1].s)} to ${iso(B.done[B.done.length - 1].e)}: ${yrs(B.done[B.done.length - 1].days)} years, ${pct(B.done[B.done.length - 1].gain, 0, true)}. Finished ones: ${yrs(B.medDays)} years and ${pct(B.medGain, 0, true)} at the median.`);
+    host.appendChild(card('rg-bulls', title, { zh: '从每次熊市低点到下一次熊市的高点', en: 'From each bear market’s low to the next one’s peak' }, ctl, take(words),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? '起点（熊市低点）' : 'Start (bear low)', zh() ? '终点（下一次熊市高点）' : 'End (next bear’s peak)', zh() ? '历时' : 'Length', zh() ? '涨幅' : 'Gain', zh() ? '期间最大回调' : 'Deepest pullback', zh() ? '以衰退结束' : 'Ended with a recession'].map(s => h('th', null, s)))), h('tbody', null, rows))),
+      noteP({ zh: '熊市与上面的熊市模板同一套定义（跌 20%，低点以反弹确认）。费半的熊市按 20% 算，所以牛市更多、更短。', en: 'Bear markets as in the templates above (a 20% fall, the low confirmed by a rise). Semiconductor bear markets count from 20%, hence more and shorter bull markets.' })));
+  }
+
+  // ---------- 3b. the indicators' record in one table ----------
+  function scoreSection(host) {
+    const k = RS.score, x = R.measures(k); const title = { zh: '指标记分卡', en: 'Indicator scorecard' };
+    const ctl = h('div', { class: 'controls' }, U.ctl(zh() ? '看哪个指数的下跌' : 'Falls of', U.seg('rgScore', [['SPX', nm('SPX')], ['NDX', nm('NDX')], ['SOX', nm('SOX')]], k, (v) => { RS.score = v; save(); App.renderView('regime'); })));
+    const ddX = (R.ASSETS[k] || {}).dd || 0.2, rows = [];
+    for (const [lk] of LAYERS) for (const d of IND.filter(z => z.layer === lk)) {
+      const S = R.scorecard(d.id, k); if (!S) continue;
+      const lift = fin(S.deepOn) && fin(S.deepOff) && S.deepOff > 0 ? S.deepOn / S.deepOff : NaN;
+      const since = S.since >= 0 ? U.dur(Core.days[last()] - Core.days[S.since]) : '—';
+      rows.push(h('tr', null, h('td', { style: { whiteSpace: 'normal', minWidth: '200px' } }, h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); RS.page = 'signals'; save(); App.renderView('regime'); setTimeout(() => { const el = document.getElementById('rg-i-' + d.id); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 60); } }, L(d.name)), ' ', gradeChip(d.grade)),
+        h('td', null, chip(S.now)), h('td', { class: 'small' }, S.now >= 0 ? since : '—'), h('td', null, pct(S.share, 0)),
+        h('td', null, h('b', null, pct(S.deepOn, 0)), h('span', { class: 'muted small' }, ' / ' + pct(S.deepOff, 0))), h('td', { class: fin(lift) && lift >= 1.5 ? 'neg' : '' }, fin(lift) ? lift.toFixed(1) + '×' : '—'),
+        h('td', null, h('span', { class: U.signCls(S.geoOn) }, pct(S.geoOn, 1)), h('span', { class: 'muted small' }, ' / ' + pct(S.geoOff, 1))),
+        h('td', null, S.hits.length ? `${S.hits.filter(z => z.on).length}/${S.hits.length}` : '—'), h('td', { class: 'small' }, fin(S.lead) ? (S.lead >= 250 ? (zh() ? '≥ 12 个月' : '≥ 12 months') : Math.round(S.lead / 21) + (zh() ? ' 个月' : ' months')) : '—')));
+    }
+    host.appendChild(card('rg-score', title, { zh: '每个指标一行：现在的状态，和它在历史上的表现', en: 'One row per indicator: where it stands and how it did' }, ctl,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data rg-score' }, h('thead', null, h('tr', null, ...[zh() ? '指标' : 'Indicator', zh() ? '现在' : 'Now', zh() ? '已持续' : 'For', zh() ? '亮灯日子占比' : 'Share of days on', zh() ? `12 个月内跌超 ${pct(ddX, 0)}：亮 / 未亮` : `A ${pct(ddX, 0)} fall within 12 months: on / off`, zh() ? '倍数' : 'Ratio', zh() ? '12 个月几何平均：亮 / 未亮' : '12-month geo mean: on / off', zh() ? '熊市高点前一年内亮过' : 'On within a year before bear peaks', zh() ? '提前（中位）' : 'Lead (median)'].map(s => h('th', null, s)))), h('tbody', null, rows))),
+      noteP({ zh: `按 ${nm(k)} ${Core.year[fromOf(k)]} 年以来的交易日统计（之后有 12 个月数据的）。“倍数”是亮灯后 12 个月内深跌的概率相对未亮时的倍数，越高越有用；但亮灯日子占比高的指标，“熊市高点前亮过”的比例天然偏高。点指标名看它的走势、区间和亮灯之后的详细统计。没有一项能单独择时：它们的价值在于组合起来看下跌的性质。`, en: `${nm(k)} sessions since ${Core.year[fromOf(k)]} (with 12 months after them). “Ratio” is the chance of a deep fall within 12 months after sessions on against off: the higher, the more useful; an indicator on much of the time is naturally “on before” more bear peaks. Click a name for its history, intervals and full record. None times the market alone: their value is in judging, together, what kind of fall it is.` })));
+  }
+  const fromOf = (k) => { const P = R.position(k); return P ? P.from : 0; };
+
+  // ---------- 3c. valuation and the next ten years ----------
+  function capeSection(host) {
+    const V = R.cape10(); const title = { zh: '估值与此后十年', en: 'Valuation and the next ten years' };
+    if (!V) { host.appendChild(card('rg-cape', title, null, h('p', { class: 'note' }, zh() ? '没有 CAPE 数据。' : 'No CAPE data.'))); return; }
+    const el = h('div', { class: 'chart' });
+    const draw = () => {
+      const c = U.chart(el); if (!c) return; const tk = U.tokens();
+      const fit = []; for (let cp = 5; cp <= 46; cp += 1) fit.push([cp, V.a + V.b * Math.log(cp)]);
+      c.setOption(U.baseOpt(tk, { grid: { left: 8, right: 16, top: 26, bottom: 30, containLabel: true },
+        tooltip: { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => (p.data && p.data.k != null ? `${R.mkIso(p.data.k)}: CAPE ${p.data.value[0].toFixed(1)}<br>${zh() ? '此后十年实际年化' : 'next ten years, real, a year'} <b>${pct(p.data.value[1], 1, true)}</b>` : '') },
+        xAxis: { type: 'value', min: 4, max: 46, name: 'CAPE', nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
+        yAxis: U.valAxis(tk, { axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => pct(v, 0, true) } }),
+        series: [{ type: 'scatter', symbolSize: 4, itemStyle: { color: tk.s[1], opacity: 0.45 }, data: V.pts.map(p => ({ value: [p.cape, p.r], k: p.k })) },
+          { type: 'line', showSymbol: false, data: fit, lineStyle: { color: tk.ink, width: 1.6 }, silent: true },
+          { type: 'line', data: [], markLine: { silent: true, symbol: 'none', lineStyle: { color: tk.accent, width: 2 }, label: { show: true, color: tk.accent, formatter: () => (zh() ? '今天 ' : 'today ') + V.now.toFixed(1) }, data: [{ xAxis: V.now }] },
+            markArea: { silent: true, itemStyle: { color: tk.accent, opacity: 0.12 }, data: [[{ xAxis: V.now - 0.6, yAxis: V.lo }, { xAxis: V.now + 0.6, yAxis: V.hi }]] } }] }), true);
+    };
+    const rows = V.bins.map(bn => h('tr', { class: V.now >= bn.lo && V.now < bn.hi ? 'rg-cur' : '' }, h('td', null, bn.hi === Infinity ? `≥ ${bn.lo}` : `${bn.lo}–${bn.hi}`), h('td', null, bn.n), h('td', { class: U.signCls(bn.med) }, pct(bn.med, 1, true)), h('td', { class: 'neg' }, pct(bn.min, 1, true)), h('td', { class: 'pos' }, pct(bn.max, 1, true)),
+      h('td', { class: 'small', style: { whiteSpace: 'normal', minWidth: '160px' } }, bn.years.length > 12 ? `${bn.years[0]}–${bn.years[bn.years.length - 1]}` : bn.years.join(', '))));
+    host.appendChild(card('rg-cape', title, { zh: `Shiller CAPE 与标普500 此后十年的实际年化总回报（${R.mkIso(V.first)} 至 ${R.mkIso(V.last)} 起算的月份）`, en: `Shiller CAPE and the S&P 500’s real total return over the next ten years, a year (months from ${R.mkIso(V.first)} to ${R.mkIso(V.last)})` },
+      take(zh() ? `CAPE 现在 ${b(V.now.toFixed(1))}，高于 1881 年以来 ${pct(V.pctl, 0)} 的月份。历史关系（实际年化 = a + b·ln CAPE，R² ${V.r2.toFixed(2)}）给出未来十年实际年化约 ${b(pct(V.fitNow, 1, true))}，八成的历史误差落在 ${pct(V.lo, 0, true)} 至 ${pct(V.hi, 0, true)}。CAPE 30 以上起算的月份不多（${V.bins[V.bins.length - 1].n} 个，集中在 ${V.bins[V.bins.length - 1].years.slice(0, 3).join('、')}… 等少数年份），十年实际年化中位 ${pct(V.bins[V.bins.length - 1].med, 1, true)}。` : `CAPE is ${b(V.now.toFixed(1))}, above ${pct(V.pctl, 0)} of months since 1881. The historical link (real return a year = a + b·ln CAPE, R² ${V.r2.toFixed(2)}) puts the next ten years at about ${b(pct(V.fitNow, 1, true))} a year after inflation, with eight in ten past misses within ${pct(V.lo, 0, true)} to ${pct(V.hi, 0, true)}. Few months started with CAPE above 30 (${V.bins[V.bins.length - 1].n}, in a handful of years: ${V.bins[V.bins.length - 1].years.slice(0, 3).join(', ')}…), with a median of ${pct(V.bins[V.bins.length - 1].med, 1, true)} a year.`),
+      el,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? 'CAPE 区间' : 'CAPE range', zh() ? '月份数' : 'Months', zh() ? '十年实际年化：中位' : 'Ten years, real, a year: median', zh() ? '最差' : 'Worst', zh() ? '最好' : 'Best', zh() ? '起算年份' : 'Starting years'].map(s => h('th', null, s)))), h('tbody', null, rows))),
+      noteP({ zh: '每个月一个点，相邻十年窗口大量重叠：独立的十年其实只有九段左右，拟合的不确定性比点数看起来大得多。CAPE 在 1990 年代后长期偏高（会计准则、利润率和利率都变了），只按它择时会错过很多年的上涨；它衡量的是长期回报的高低和下跌时可能的深度。', en: 'One point a month; neighbouring ten-year windows overlap heavily, so there are only about nine independent decades and the fit is far less certain than the points suggest. CAPE has stayed high since the 1990s (accounting, margins and rates changed); timing by it alone would have missed many years of gains. It measures how high long-run returns are likely to be and how deep a fall could go.' })));
+    requestAnimationFrame(() => { try { draw(); } catch (e) { console.error(e); } });
+  }
+
+  // ---------- 4a. the 3× funds under stress ----------
+  function stressSection(host) {
+    const f = RS.stressF, hh = RS.stressH, S = R.stress(f, hh), Pv = R.VOL_RULE[f], x = R.measures(Pv.idx); const title = { zh: '3 倍基金压力测试', en: 'The 3× funds under stress' };
+    const ctl = h('div', { class: 'controls' }, U.ctl(zh() ? '基金' : 'Fund', U.seg('rgStressF', [['TQ3', 'TQQQ'], ['SX3', 'SOXL']], f, (v) => { RS.stressF = v; save(); App.renderView('regime'); })),
+      U.ctl(zh() ? '期间' : 'Over', U.seg('rgStressH', [[21, zh() ? '1 个月' : '1 month'], [63, zh() ? '3 个月' : '3 months'], [126, zh() ? '6 个月' : '6 months']], hh, (v) => { RS.stressH = +v; save(); App.renderView('regime'); })));
+    if (!S || !x) { host.appendChild(card('rg-stress', title, null, ctl, h('p', { class: 'note' }, zh() ? '没有数据。' : 'No data.'))); return; }
+    const i = last(), r = Core.rfAnn[i], c = 0.01, sig = x.vol[x.e], T = hh / 252, px = Core.lastPx && Core.lastPx[FUND[f]];
+    const F = Core.S[FUND[f]]; let fdd = NaN; if (F) { let m = 0; for (let q = F.s; q <= F.e; q++) if (F.v[q] > m) m = F.v[q]; fdd = F.v[F.e] / m - 1; }
+    const rows = S.rows.map(z => { const th = R.lev3(z.sc, sig, r, c, T); return h('tr', { class: z.sc === 0 ? 'rg-cur' : '' }, h('td', { class: U.signCls(z.sc) }, pct(z.sc, 0, true)), h('td', null, z.n),
+      h('td', { class: U.signCls(z.med) }, z.n ? h('b', null, pct(z.med, 0, true)) : '—'), h('td', { class: 'small' }, z.n ? `${pct(z.p10, 0, true)} … ${pct(z.p90, 0, true)}` : '—'), h('td', { class: U.signCls(th) }, pct(th, 0, true)),
+      h('td', null, fin(px) && z.n ? '$' + (px * (1 + z.med)).toFixed(2) : '—')); });
+    const vols = [[sig, zh() ? `现在的 ${pct(sig, 0)}` : `today’s ${pct(sig, 0)}`], [Pv.lo, zh() ? `平静时的 ${pct(Pv.lo, 0)}` : `a calm ${pct(Pv.lo, 0)}`]];
+    const back = vols.map(([s0, lab]) => h('tr', null, h('td', null, lab), ...[1, 2].map(y => h('td', null, pct(R.backToHigh(fdd, s0, r, c, y), 0, true)))));
+    host.appendChild(card('rg-stress', title, { zh: `如果 ${nm(Pv.idx)} 在${hh === 21 ? '一个月' : hh === 63 ? '三个月' : '六个月'}内涨跌这么多，${FUND[f]} 历史上怎样`, en: `If ${nm(Pv.idx)} moves this much over ${hh === 21 ? 'a month' : hh === 63 ? 'three months' : 'six months'}, what ${FUND[f]} did` }, ctl,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? `${nm(Pv.idx)} 涨跌` : `${nm(Pv.idx)} move`, zh() ? '历史窗口数' : 'Past windows', zh() ? `${FUND[f]} 中位` : `${FUND[f]} median`, zh() ? '10%–90% 范围' : '10th–90th percentile', zh() ? `按现在波动（${pct(sig, 0)}）的公式值` : `By formula at today’s volatility (${pct(sig, 0)})`, zh() ? `${FUND[f]} 价格（按中位，现价 ${fin(px) ? '$' + px.toFixed(2) : '—'}）` : `${FUND[f]} price at the median (now ${fin(px) ? '$' + px.toFixed(2) : '—'})`].map(s => h('th', null, s)))), h('tbody', null, rows))),
+      h('h4', { class: 'sh-h4', style: { marginTop: '12px' } }, zh() ? `${FUND[f]} 回到自己的高点需要什么` : `What it takes for ${FUND[f]} to regain its high`),
+      take(zh() ? `${FUND[f]} 现在距自己的历史高点 ${b(pct(fdd, 0))}。3 倍基金每天重置，波动越大损耗越大：要在一年内回到高点，${nm(Pv.idx)} 在现在的波动下要涨 ${b(pct(R.backToHigh(fdd, sig, r, c, 1), 0, true))}，在平静时也要 ${pct(R.backToHigh(fdd, Pv.lo, r, c, 1), 0, true)}——而指数自己回到高点只需 ${pct(R.position(Pv.idx) ? R.position(Pv.idx).toHigh : NaN, 0, true)}。` : `${FUND[f]} is ${b(pct(fdd, 0))} below its own high. A daily-reset 3× fund loses more the more volatile the index: to regain its high within a year, ${nm(Pv.idx)} must gain ${b(pct(R.backToHigh(fdd, sig, r, c, 1), 0, true))} at today’s volatility and ${pct(R.backToHigh(fdd, Pv.lo, r, c, 1), 0, true)} in calm conditions — while the index itself needs ${pct(R.position(Pv.idx) ? R.position(Pv.idx).toHigh : NaN, 0, true)} to regain its own.`),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...[zh() ? '假设波动' : 'Volatility', zh() ? '一年内回到高点：指数需涨' : 'Back to the high within a year: the index must gain', zh() ? '两年内' : 'Within two years'].map(s => h('th', null, s)))), h('tbody', null, back))),
+      noteP({ zh: `历史窗口：${nm(Pv.idx)} 与 ${FUND[f]}*（上市前为模拟）每一段 ${hh} 个交易日的总回报，取指数涨跌在情景值 ±2.5 个百分点内的窗口；窗口重叠，样本远少于窗口数。公式值：每日重置的 3 倍基金在波动 σ 下，指数涨跌 R 时约为 (1+R)³·e^−(3σ²+2r+c)T，r 为国库券利率、c 为费用与融资利差（约 1%/年），波动越大越吃亏。`, en: `Past windows: every ${hh}-session stretch of ${nm(Pv.idx)} and ${FUND[f]}* (simulated before launch), total returns, keeping those where the index moved within 2.5 points of the scenario; the windows overlap, so the real sample is much smaller. Formula: a daily-reset 3× fund at volatility σ returns about (1+R)³·e^−(3σ²+2r+c)T when the index returns R, with r the T-bill rate and c fees and swap spread (about 1% a year); the more volatile, the worse.` })));
+  }
+
+  // ---------- pages ----------
+  const PAGES = [
+    ['now', { zh: '总览', en: 'Overview' }, [summarySection, nowSection, trigSection, dialSummary]],
+    ['history', { zh: '位置与历史', en: 'Position and history' }, [posSection, pathsSection, convSection, bullsSection, templatesSection]],
+    ['signals', { zh: '信号与估值', en: 'Signals and valuation' }, [alertsSection, scoreSection, signsSection, capeSection, layersSection, watchSection]],
+    ['lev', { zh: '杠杆与持仓', en: 'Leverage and holdings' }, [stressSection, dialSection, f3Section]],
+    ['semi', { zh: '半导体', en: 'Semiconductors' }, [semiSection]],
+    ['method', { zh: '方法与数据', en: 'Methods and data' }, [methodSection]],
+  ];
 
   V.render = function (el) {
     if (!R.ready) { try { R.init(root.__REGIME__, root.__MANUAL__, root.__DATA__); } catch (e) { console.error(e); } }
     el.appendChild(h('div', { class: 'section-head' },
       h('div', { class: 'eyebrow' }, t('asOf', { d: Core.asOf }) + (zh() ? ' · 实验版' : ' · experimental')),
       h('h2', null, zh() ? '牛熊仪表盘：现在处在什么状态？' : 'Bull/bear dashboard: where are we now?'),
-      h('p', { class: 'lede' }, zh() ? '不猜哪一天是顶、哪一天是底，而是回答：每个指数现在处在牛熊周期的哪个阶段，离历史上同等跌幅的底部还有多远，什么信号会改变判断，以及现在的波动下 3 倍还划不划算。所有统计都在本站数据上计算，附样本数和区间。' : 'No calls on the day of a top or a bottom. Instead: which phase of the bull/bear cycle each index is in, how far past falls of the same depth went, which signals would change the read, and whether 3× pays at today’s volatility. Every statistic is computed on this site’s data, with sample sizes and intervals.')));
+      h('p', { class: 'lede' }, zh() ? '不猜哪一天是顶、哪一天是底，而是回答：每个指数现在处在牛熊周期的哪个阶段，离历史上同等跌幅的底部还有多远，下跌多常变成熊市，什么信号会改变判断，以及现在的波动下 3 倍还划不划算。所有统计都在本站数据上计算，附样本数和区间。' : 'No calls on the day of a top or a bottom. Instead: which phase of the bull/bear cycle each index is in, how far past falls of the same depth went, how often a fall became a bear market, which signals would change the read, and whether 3× pays at today’s volatility. Every statistic is computed on this site’s data, with sample sizes and intervals.')));
     if (!R.REG) el.appendChild(h('div', { class: 'callout warn' }, zh() ? '牛熊数据（data/regime-data.js）没有加载：宏观层和扩展历史暂缺，下面只显示能用本站行情计算的部分。' : 'The regime data (data/regime-data.js) did not load: the macro layers and the longer histories are missing; only what the site’s prices allow is shown.'));
-    const toc = [['rg-now', { zh: '今天的位置', en: 'Where we are' }], ['rg-pos', { zh: '离底部多远', en: 'How far to the bottom' }], ['rg-trig', { zh: '判断要改的条件', en: 'What would change it' }], ['rg-signs', { zh: '顶部与恐慌迹象', en: 'Top and panic signs' }], ['rg-alerts', { zh: '结构性熊市警报', en: 'Structural-bear alerts' }], ['rg-dial-now', { zh: '杠杆刻度盘', en: 'Leverage dial' }], ['rg-layers', { zh: '六层指标', en: 'Six layers' }], ['rg-tpl', { zh: '熊市模板', en: 'Templates' }], ['rg-dial', { zh: '刻度盘回测', en: 'Dial backtests' }], ['rg-f3', { zh: '持有还是换', en: 'Keep or switch' }], ['rg-semi', { zh: '半导体周期', en: 'Semiconductor cycle' }], ['rg-watch', { zh: '观察清单', en: 'Watchlist' }], ['rg-method', { zh: '方法与数据', en: 'Methods and data' }]];
-    el.appendChild(h('nav', { class: 'toc', 'aria-label': 'Contents' }, toc.map(([id, n]) => h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); const x = document.getElementById(id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, L(n)))));
-    for (const f of [nowSection, posSection, trigSection, signsSection, alertsSection, dialSummary, layersSection, templatesSection, dialSection, f3Section, semiSection, watchSection, methodSection]) {
+    const page = PAGES.find(p => p[0] === RS.page) || PAGES[0];
+    el.appendChild(h('div', { class: 'controls rg-pages' }, U.seg('rgPage', PAGES.map(p => [p[0], L(p[1])]), page[0], (v) => {
+      RS.page = v; save(); App.renderView('regime');
+      requestAnimationFrame(() => { const s0 = document.getElementById('rgPage'); if (s0 && s0.getBoundingClientRect().top < 0) s0.scrollIntoView({ block: 'start' }); });
+    })));
+    const toc = h('nav', { class: 'toc', 'aria-label': 'Contents' }); el.appendChild(toc);
+    for (const f of page[2]) {
       try { f(el); } catch (e) { console.error(e); el.appendChild(h('div', { class: 'card empty' }, 'Error: ' + e.message)); }
     }
+    // this page's contents
+    const cards = [...el.querySelectorAll('section.card.study')];
+    for (const c of cards) { const t0 = c.querySelector('.card-head h3'); toc.appendChild(h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, t0 ? t0.textContent : c.id)); }
+    if (cards.length < 3) toc.remove();
   };
   V.onShow = function () { setTimeout(U.resizeAll, 20); };
   App.register('regime', V);

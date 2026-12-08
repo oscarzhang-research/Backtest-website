@@ -590,3 +590,7 @@ ul.rg-signs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap:
 ul.rg-signs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
 ul.rg-signs .nm { font-weight: 500; }
 table.rg-trig td { vertical-align: top; }
+.rg-pages { margin: 4px 0 6px; }
+.rg-pages .seg { flex-wrap: wrap; }
+ul.rg-sum { gap: 8px; color: var(--ink); font-size: 14px; line-height: 1.6; }
+table.rg-score td { vertical-align: top; }

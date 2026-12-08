@@ -205,7 +205,7 @@ test('position on past days: the current fall, and earlier falls as deep that ha
   assert.ok(P.mdd <= -0.3 && P.mdd > -0.4, 'about a third down by mid-June 2022');
   assert.ok(P.eps.length >= 2, 'earlier falls as deep');
   for (const z of P.eps) {
-    assert.ok(z.rec <= P.i, 'recovered by the day');
+    assert.ok(z.conf <= P.i, 'its low confirmed by the day'); assert.ok(z.rec <= P.i, 'a recovery after the day is not used');
     assert.ok(z.final <= -P.depth + 1e-12, 'at least as deep');
     assert.ok(z.at > z.pk && z.at <= z.tr, 'reached the depth between peak and low');
     if (Number.isFinite(z.r12)) assert.ok(z.at + 252 <= P.i, 'no return after the day');
@@ -221,4 +221,61 @@ test('position on past days: the current fall, and earlier falls as deep that ha
   assert.equal(at('SOX', '2022-10-14').phase, 'bear');
   // a day near the high compares with falls of 5%
   const B = at('NDX', '2024-01-31'); assert.equal(B.depth, R.POS_MIN); assert.ok(B.g.all.n > 20);
+});
+
+
+test('the bull/bear cycle: a bear market below an old high counts on its own; phases on known days', { skip: !REG }, () => {
+  const C = R.cycle('NDX'), at = (d) => iso(d), ph = (k, d) => R.PHASES[R.cycle(k).ph[at(d)]];
+  // the Nasdaq-100 stayed below its 2000 high until 2015, but 2007–09 was a bear market of its own
+  assert.equal(Core.iso(C.PK[at('2008-11-20')]), '2007-10-31');
+  assert.equal(ph('NDX', '2008-11-20'), 'bear');
+  assert.equal(ph('NDX', '2001-09-21'), 'bear');
+  assert.equal(ph('NDX', '2009-12-31'), 'newbull', '20% off the 2008 low, below the 2007 peak');
+  assert.equal(ph('NDX', '2017-06-30'), 'bull');
+  assert.equal(ph('SPX', '2020-03-23'), 'bear');
+  // on every day: 'weak' is within the correction line and below the 200-day, 'bull' within it and not below
+  for (const k of ['SPX', 'NDX', 'SOX']) {
+    const Ck = R.cycle(k), x = R.measures(k), v = R.A[k].sig, Ln = R.LINES[k];
+    for (let i = x.s + 200; i <= x.e; i++) {
+      const p = Ck.ph[i], dd = v[i] / v[Ck.PK[i]] - 1, below = v[i] < x.sma[i];
+      if (p === 1) assert.ok(dd > -Ln.corr && below, `${k} ${Core.iso(i)} weak`);
+      if (p === 0) assert.ok(dd > -Ln.corr && !below && !Ck.RC[i], `${k} ${Core.iso(i)} bull`);
+      if (p === 2) assert.ok(dd <= -Ln.corr && dd > -Ln.bear - 1e-12, `${k} ${Core.iso(i)} edge`);
+    }
+  }
+  // R.position and R.cycle agree on every day of the last year
+  for (let i = Core.N - 252; i < Core.N; i += 7) { const P = R.position('NDX', i); assert.equal(P.phase, R.PHASES[C.ph[i]]); assert.equal(P.pk, C.PK[i]); }
+  // the falls behind a position include 2007–09 once the depth allows
+  const P = R.position('NDX', at('2009-06-30'));
+  assert.ok(P.eps.some(z => Core.year[z.pk] === 2000), 'the 2000 fall'); assert.ok(!P.eps.some(z => Core.year[z.pk] === 2007), 'not 2007–09 itself (unconfirmed on the day)');
+});
+
+test('conversion, phase outcomes and bull markets are consistent', { skip: !REG }, () => {
+  for (const k of ['SPX', 'NDX', 'SOX']) {
+    const Cv = R.conversion(k), Ln = R.LINES[k];
+    for (let q = 1; q < Cv.rows.length; q++) { assert.ok(Cv.rows[q].n <= Cv.rows[q - 1].n, k + ' fewer falls deeper'); assert.equal(Cv.rows[q].bear, Cv.rows[0].bear, k + ' every bear passed every step'); }
+    assert.ok(Cv.eps.every(z => z.depth <= -Ln.corr + 1e-12));
+    const O = R.phaseOutcomes(k, 126); assert.equal(O.length, 5);
+    assert.ok(O[3].bear > 0.98, k + ' a bear day is in a bear market'); assert.ok(O.every(o => !o.n || (o.high >= 0 && o.high <= 1)));
+    const B = R.bulls(k); assert.ok(B.done.length >= 5, k + ' bull markets');
+    for (const z of B.done) { assert.ok(z.gain > 0 && z.days > 0); assert.ok(z.mdd > -Ln.bear - 1e-9 || k === 'SOX', k + ' no bear inside a bull'); }
+  }
+  // the S&P 500's bull market from the 2009 low
+  const B = R.bulls('SPX'); assert.ok(B.list.some(z => Core.iso(z.s) === '2009-03-09'));
+});
+
+test('scorecard, CAPE and the next ten years, the 3× stress test', { skip: !REG }, () => {
+  const S = R.scorecard('curveInv18', 'SPX');
+  assert.ok(S.share > 0 && S.share < 1); assert.ok(S.hits.length >= 8 && S.hits.length <= 11);
+  assert.ok(S.deepOn > S.deepOff, 'deep falls more common after an inverted curve');
+  const V = R.cape10(); assert.ok(V.pts.length > 1000); assert.ok(V.b < 0, 'higher CAPE, lower ten-year returns');
+  assert.ok(V.lo < V.fitNow && V.fitNow < V.hi);
+  assert.equal(V.bins.reduce((s0, bn) => s0 + bn.n, 0), V.pts.length);
+  for (const f of ['TQ3', 'SX3']) {
+    const T = R.stress(f, 63); const meds = T.rows.filter(z => z.n >= 30).map(z => z.med);
+    for (let q = 1; q < meds.length; q++) assert.ok(meds[q] > meds[q - 1], f + ' the fund follows the index');
+  }
+  // the formulas: back to the high is the index move that undoes the fall
+  for (const [fdd, sg] of [[-0.5, 0.42], [-0.2, 0.2], [-0.8, 0.9]]) near(R.lev3(R.backToHigh(fdd, sg, 0.04, 0.01, 1), sg, 0.04, 0.01, 1), 1 / (1 + fdd) - 1, 1e-9, 'back to the high');
+  near(R.lev3(0.1, 0, 0, 0, 1), 1.1 ** 3 - 1, 1e-12, 'no volatility, no costs: three times the log move');
 });

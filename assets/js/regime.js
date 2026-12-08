@@ -419,7 +419,7 @@
         if (mode === 0) { if (v[i] > v[pk]) pk = i; else if (v[i] <= v[pk] * (1 - D)) { mode = 1; tr = i; } }
         else {
           if (v[i] < v[tr]) tr = i;
-          if (v[i] >= v[tr] * (1 + Rr) || v[i] > v[pk]) { out.push(bear(v, pk, tr, e)); mode = 0; pk = i; }
+          if (v[i] >= v[tr] * (1 + Rr) || v[i] > v[pk]) { const b = bear(v, pk, tr, e); b.conf = i; out.push(b); mode = 0; pk = i; }
         }
       }
       if (mode === 1) { const b = bear(v, pk, tr, e); b.ongoing = true; out.push(b); }
@@ -485,10 +485,40 @@
   // average), 'weak' (the same but below the 200-day), 'edge' (between the correction and the bear line), 'bear' (this
   // fall has crossed the bear line and not yet risen 20% from its low), 'newbull' (crossed it, then rose 20% from the
   // low, without a new high yet). up: above the 200-day (null: unknown, taken as above).
-  R.phaseOf = function (dd, mdd, reb, up, Ln) {
+  // recov: a bear market's low has been confirmed but the index is still below the peak it started from.
+  R.phaseOf = function (dd, mdd, reb, up, Ln, recov) {
     if (mdd <= -Ln.bear) return reb >= 0.2 ? 'newbull' : 'bear';
     if (dd <= -Ln.corr) return 'edge';
+    if (recov) return 'newbull';
     return up === false ? 'weak' : 'bull';
+  };
+  // The bull/bear cycle of an index, session by session. A cycle's peak is the highest close since the last bear market's
+  // low was confirmed (not the all-time high), so a bear market inside a long stretch below an old high counts on its
+  // own (the Nasdaq-100 in 2007–09, below its 2000 high until 2015). A fall to the bear line from the cycle's peak starts
+  // a bear market; its low is confirmed as in R.bears (a rise of R from it, or a close above the peak); a new cycle starts
+  // there. PK: the peak the current fall is measured from; LO: the lowest close since; ph: index into R.PHASES.
+  R.cycle = function (key) {
+    return memo('cycle:' + key, () => {
+      const a = R.A[key], x = R.measures(key); if (!a || !x) return null;
+      const v = a.sig, Ln = R.LINES[key], Rr = ((R.ASSETS[key] || {}).bear || {}).R || 0.3, N = Core.N;
+      const ph = new Int8Array(N).fill(-1), PK = new Int32Array(N).fill(-1), LO = new Int32Array(N).fill(-1), RC = new Int8Array(N);
+      let pk = x.s, lo = x.s, inBear = false, bearPk = -1, recov = false;
+      for (let i = x.s; i <= x.e; i++) {
+        if (!fin(v[i])) continue;
+        if (inBear) {
+          if (v[i] < v[lo]) lo = i;
+          if (v[i] >= v[lo] * (1 + Rr) || v[i] > v[bearPk]) { inBear = false; recov = v[i] < v[bearPk]; pk = i; lo = i; }
+        } else {
+          if (v[i] >= v[pk]) { pk = i; lo = i; } else if (v[i] < v[lo]) lo = i;
+          if (recov && v[i] > v[bearPk]) recov = false;
+          if (v[i] <= v[pk] * (1 - Ln.bear)) { inBear = true; bearPk = pk; recov = false; }
+        }
+        const P = inBear ? bearPk : pk; PK[i] = P; LO[i] = lo; RC[i] = recov ? 1 : 0;
+        const up = fin(x.sma[i]) ? v[i] > x.sma[i] : null;
+        ph[i] = R.PHASES.indexOf(R.phaseOf(v[i] / v[P] - 1, v[lo] / v[P] - 1, v[i] / v[lo] - 1, up, Ln, recov));
+      }
+      return { ph, PK, LO, RC, Rr };
+    });
   };
   R.POS_FROM = { SPX: '1950-01-03' }; // the S&P 500's falls are compared from 1950, like its bear markets elsewhere
   R.POS_MIN = 0.05; // falls are compared at this depth at least
@@ -503,19 +533,18 @@
     const a = R.A[key], x = R.measures(key); if (!a || !x) return null;
     if (i == null) i = x.e; if (i < x.s || i > x.e) return null;
     return memo('pos:' + key + ':' + i, () => {
-      const v = a.sig, Ln = R.LINES[key];
-      let pk = x.s; for (let k = x.s; k <= i; k++) if (fin(v[k]) && v[k] >= v[pk]) pk = k;
-      let lo = pk; for (let k = pk; k <= i; k++) if (fin(v[k]) && v[k] < v[lo]) lo = k;
+      const v = a.sig, Ln = R.LINES[key], C = R.cycle(key);
+      const pk = C.PK[i], lo = C.LO[i];
       const dd = v[i] / v[pk] - 1, mdd = v[lo] / v[pk] - 1, reb = v[i] / v[lo] - 1, up = fin(x.sma[i]) ? v[i] > x.sma[i] : null;
       const depth = Math.max(-mdd, R.POS_MIN), from = R.POS_FROM[key] ? Core.idxOnOrAfter(Core.parseISO(R.POS_FROM[key])) : x.s;
       const ac = R.alertCount(), f3 = R.A[key === 'NDX' ? 'TQ3' : key === 'SOX' ? 'SX3' : ''] || null;
       const ret12 = (S, at) => (S && at >= S.s && at + 252 <= Math.min(S.e, i) ? S.out[at + 252] / S.out[at] - 1 : NaN);
       const eps = [];
-      for (const z of R.episodes(key, depth, Infinity)) {
-        if (z.ongoing || z.pk < from || z.rec < 0 || z.rec > i) continue;
+      for (const z of R.episodes(key, depth, C.Rr)) {
+        if (z.ongoing || z.pk < from || !(z.conf <= i)) continue; // only falls whose low was confirmed by day i
         let at = -1; for (let k = z.pk + 1; k <= z.tr; k++) if (v[k] <= v[z.pk] * (1 - depth)) { at = k; break; }
         if (at < 0) continue;
-        eps.push({ pk: z.pk, at, tr: z.tr, rec: z.rec, final: z.depth, more: v[z.tr] / v[at] - 1, days: Core.days[z.tr] - Core.days[z.pk], recession: z.recession, ac: ac[at], r12: ret12(a, at), r3: ret12(f3, at) });
+        eps.push({ pk: z.pk, at, tr: z.tr, rec: z.rec <= i ? z.rec : -1, conf: z.conf, final: z.depth, more: v[z.tr] / v[at] - 1, days: Core.days[z.tr] - Core.days[z.pk], recession: z.recession, ac: ac[at], r12: ret12(a, at), r3: ret12(f3, at) });
       }
       const grp = (f) => {
         const zs = eps.filter(f), F = zs.map(z => z.final), R12 = zs.map(z => z.r12).filter(fin), R3 = zs.map(z => z.r3).filter(fin);
@@ -525,13 +554,189 @@
       };
       const g = { all: grp(() => true), norec: grp(z => !z.recession), rec: grp(z => z.recession), a01: grp(z => z.ac >= 0 && z.ac <= 1), a2: grp(z => z.ac >= 2) };
       const al = R.alertsAt(i);
-      return { key, i, pk, lo, dd, mdd, reb, up, Ln, phase: R.phaseOf(dd, mdd, reb, up, Ln), depth, from: Math.max(from, x.s), days: Core.days[i] - Core.days[pk],
+      return { key, i, pk, lo, dd, mdd, reb, up, Ln, phase: R.PHASES[C.ph[i]], ath: x.ddAll[i] === dd, depth, from: Math.max(from, x.s), days: Core.days[i] - Core.days[pk],
         toBear: dd > -Ln.bear ? (1 - Ln.bear) / (1 + dd) - 1 : NaN, toHigh: 1 / (1 + dd) - 1, to200: fin(x.sma[i]) ? x.sma[i] / v[i] - 1 : NaN, toNewBull: 1.2 / (1 + reb) - 1,
         alerts: al, eps, g, f3: f3 ? (key === 'NDX' ? 'TQ3' : 'SX3') : null };
     });
   };
   // what today's price would have to do to reach a group's median final depth
   R.impliedFromToday = (P, depth) => (fin(depth) ? (1 + depth) / (1 + P.dd) - 1 : NaN);
+  const fromOf = (key, x) => (R.POS_FROM[key] ? Math.max(x.s, Core.idxOnOrAfter(Core.parseISO(R.POS_FROM[key]))) : x.s);
+
+  // ---------- the phase of every session, and what followed each phase ----------
+  R.PHASES = ['bull', 'weak', 'edge', 'bear', 'newbull'];
+  // index into R.PHASES for every session (−1 before the index starts): R.cycle's
+  R.phaseSeries = (key) => { const C = R.cycle(key); return C ? C.ph : null; };
+  // stretches of one phase: [first session, last session, phase]
+  R.phaseRuns = function (key) {
+    return memo('phaseRuns:' + key, () => {
+      const ph = R.phaseSeries(key); if (!ph) return [];
+      const out = []; let a = -1;
+      for (let i = 0; i <= Core.N; i++) {
+        const p = i < Core.N ? ph[i] : -2;
+        if (a >= 0 && p !== ph[a]) { out.push([a, i - 1, ph[a]]); a = -1; }
+        if (a < 0 && p >= 0) a = i;
+      }
+      return out;
+    });
+  };
+  // For the sessions of each phase (since R.POS_FROM, with h sessions after them): how many, in how many separate
+  // stretches, and within h sessions the share that reached a bear market, a new bull market (20% off a bear's low) or
+  // a new high, with the index's median change (total return)
+  R.phaseOutcomes = function (key, h) {
+    return memo('phaseOut:' + key + ':' + h, () => {
+      const ph = R.phaseSeries(key), a = R.A[key], x = R.measures(key); if (!ph || !a) return null;
+      const from = fromOf(key, x), e = x.e, nxt = (test) => { const o = new Int32Array(Core.N + 1).fill(-1); for (let i = e; i >= from; i--) o[i] = test(i + 1) ? i + 1 : o[i + 1]; return o; };
+      const toBear = nxt((j) => j <= e && ph[j] === 3), toNew = nxt((j) => j <= e && ph[j] === 4), toHigh = nxt((j) => j <= e && x.ddAll[j] === 0);
+      return R.PHASES.map((name, p) => {
+        const rs = []; let n = 0, b = 0, nb = 0, hi = 0, runs = 0, prev = -2;
+        for (let i = from; i + h <= e; i++) {
+          if (ph[i] !== p) continue;
+          if (i !== prev + 1) runs++; prev = i; n++;
+          if (toBear[i] >= 0 && toBear[i] <= i + h) b++;
+          if (toNew[i] >= 0 && toNew[i] <= i + h) nb++;
+          if (toHigh[i] >= 0 && toHigh[i] <= i + h) hi++;
+          rs.push(a.out[i + h] / a.out[i] - 1);
+        }
+        return { p, name, n, runs, bear: n ? b / n : NaN, newbull: n ? nb / n : NaN, high: n ? hi / n : NaN, med: quant(rs, 0.5), up: rs.length ? rs.filter(r => r > 0).length / rs.length : NaN };
+      });
+    });
+  };
+  // Of the finished falls (peak to a new high, since R.POS_FROM) that reached d below the high, how many went on to the
+  // bear line, for d from the correction line to just short of the bear line; and the sessions from crossing the
+  // correction line to crossing the bear line, for those that did
+  R.conversion = function (key) {
+    return memo('conv:' + key, () => {
+      const a = R.A[key], x = R.measures(key), Ln = R.LINES[key]; if (!a || !x) return null;
+      const from = fromOf(key, x), v = a.sig;
+      const eps = R.episodes(key, Ln.corr, R.cycle(key).Rr).filter(z => !z.ongoing && z.pk >= from);
+      const rows = []; for (let d = Ln.corr; d < Ln.bear - 1e-9; d += 0.025) {
+        const dd = Math.round(d * 1000) / 1000, zs = eps.filter(z => z.depth <= -dd + 1e-12), bs = zs.filter(z => z.depth <= -Ln.bear);
+        rows.push({ d: dd, n: zs.length, bear: bs.length, rec: bs.filter(z => z.recession).length, share: zs.length ? bs.length / zs.length : NaN });
+      }
+      const cross = (z, d) => { for (let k = z.pk + 1; k <= z.tr; k++) if (v[k] <= v[z.pk] * (1 - d)) return k; return -1; };
+      const lag = eps.filter(z => z.depth <= -Ln.bear).map(z => cross(z, Ln.bear) - cross(z, Ln.corr));
+      return { eps, rows, lag, from };
+    });
+  };
+
+  // ---------- bull markets: from each bear market's low to the next one's peak ----------
+  // The newest one is still running when no bear market has begun since its low (its "end" is today, its gain to the
+  // highest close so far). For the running one: the share of finished bull markets that were shorter or smaller, and
+  // of those that lasted at least as long, the share that ended within the next year.
+  R.bulls = function (key) {
+    return memo('bulls:' + key, () => {
+      const bs = R.bears(key), a = R.A[key], x = R.measures(key); if (!a || !x || !bs.length) return null;
+      const v = a.sig, from = fromOf(key, x), out = [];
+      for (let q = 0; q < bs.length; q++) {
+        const b = bs[q]; if (b.ongoing || b.tr < from) continue;
+        const nb = bs[q + 1], end = nb ? nb.pk : x.e; let hi = b.tr, mdd = 0;
+        for (let i = b.tr; i <= end; i++) { if (v[i] > v[hi]) hi = i; mdd = Math.min(mdd, v[i] / v[hi] - 1); }
+        const top = nb ? nb.pk : hi;
+        out.push({ s: b.tr, e: top, running: !nb, days: Core.days[nb ? nb.pk : x.e] - Core.days[b.tr], gain: v[top] / v[b.tr] - 1, mdd, endsInRecession: nb ? nb.recession : null });
+      }
+      const done = out.filter(z => !z.running), cur = out.find(z => z.running) || null;
+      if (cur) {
+        cur.agePct = done.length ? done.filter(z => z.days < cur.days).length / done.length : NaN;
+        cur.gainPct = done.length ? done.filter(z => z.gain < cur.gain).length / done.length : NaN;
+        const older = done.filter(z => z.days >= cur.days); cur.older = older.length; cur.endWithinYear = older.length ? older.filter(z => z.days < cur.days + 365).length / older.length : NaN;
+      }
+      return { list: out, done, cur, medDays: quant(done.map(z => z.days), 0.5), medGain: quant(done.map(z => z.gain), 0.5) };
+    });
+  };
+
+  // ---------- paths: the falls behind R.position, from their peak and from the day they reached this depth ----------
+  // peak: each fall's distance below its peak, session by session (to its recovery or L sessions); fwd: from the day
+  // it reached this depth, the index (price) and the 3× fund over the next H sessions, with the quartiles across falls
+  // at each session (five falls or more); now: the current fall from its peak, and from its low on.
+  R.analogs = function (key, L, H) {
+    L = L || 750; H = H || 252;
+    return memo('analogs:' + key + ':' + L + ':' + H, () => {
+      const P = R.position(key), a = R.A[key]; if (!P || !a) return null;
+      const v = a.sig, F = P.f3 ? R.A[P.f3] : null, i = P.i;
+      const peak = P.eps.map(z => { const end = Math.min(z.pk + L, z.rec >= 0 ? z.rec : i, i), pts = []; for (let t = 0; z.pk + t <= end; t++) pts.push(v[z.pk + t] / v[z.pk] - 1); return { z, pts }; });
+      const fwd = P.eps.map(z => {
+        const n = Math.min(H, i - z.at), ix = [], fx = [];
+        for (let t = 0; t <= n; t++) { ix.push(v[z.at + t] / v[z.at] - 1); fx.push(F && z.at >= F.s && z.at + t <= F.e ? F.out[z.at + t] / F.out[z.at] - 1 : NaN); }
+        return { z, ix, fx };
+      });
+      const band = (k) => { const out = []; for (let t = 0; t <= H; t++) { const xs = fwd.map(f => f[k][t]).filter(fin); out.push(xs.length >= 5 ? [quant(xs, 0.25), quant(xs, 0.5), quant(xs, 0.75), xs.length] : null); } return out; };
+      const nowPeak = [], nowFwd = [], nowFund = [];
+      for (let t = 0; P.pk + t <= i; t++) nowPeak.push(v[P.pk + t] / v[P.pk] - 1);
+      for (let t = 0; P.lo + t <= i; t++) { nowFwd.push(v[P.lo + t] / v[P.lo] - 1); nowFund.push(F && P.lo >= F.s ? F.out[P.lo + t] / F.out[P.lo] - 1 : NaN); }
+      return { P, peak, fwd, bandI: band('ix'), bandF: band('fx'), nowPeak, nowFwd, nowFund, L, H };
+    });
+  };
+
+  // ---------- scorecard: each indicator's record in one row ----------
+  // For an indicator and an index (since R.POS_FROM, sessions with 252 after them): the share of sessions it was on;
+  // the chance of a deep fall (the index's deep-fall line) within 12 months after sessions on and off, and the index's
+  // 12-month geometric mean after each; at each bear-market peak, whether it was on at some point in the year before
+  // (sessions when it was unknown do not count) and how far ahead it first came on; its state now and for how long.
+  R.scorecard = function (id, key) {
+    return memo('score:' + id + ':' + key, () => {
+      const st = R.state(id), a = R.A[key], x = R.measures(key); if (!st || !a || !x) return null;
+      const h = 252, from = fromOf(key, x), e = x.e, ddX = (R.ASSETS[key] || {}).dd || 0.2;
+      const fm = memo('fm:' + key + ':' + h, () => fwdMinRel(a.out, a.s, a.e, h));
+      const g = [[0, 0, 0], [0, 0, 0]];
+      for (let i = from; i + h <= e; i++) { const s0 = st[i]; if (s0 < 0 || !fin(fm[i])) continue; const q = g[s0]; q[0]++; if (fm[i] <= -ddX) q[1]++; q[2] += lg1(a.out[i + h] / a.out[i] - 1); }
+      const peaks = R.bears(key).filter(b => b.pk >= from), hits = [];
+      for (const b of peaks) {
+        let known = false, first = -1; for (let i = Math.max(0, b.pk - h); i <= b.pk; i++) { if (st[i] >= 0) known = true; if (st[i] === 1) { first = i; break; } }
+        if (known) hits.push({ pk: b.pk, on: first >= 0, lead: first >= 0 ? b.pk - first : NaN });
+      }
+      let since = e; while (since > 0 && st[since - 1] === st[e]) since--;
+      const rate = (q) => (q[0] ? q[1] / q[0] : NaN), geo = (q) => (q[0] ? Math.exp(q[2] / q[0]) - 1 : NaN);
+      return { id, key, now: st[e], since, nOn: g[1][0], nOff: g[0][0], share: g[1][0] / Math.max(1, g[0][0] + g[1][0]), deepOn: rate(g[1]), deepOff: rate(g[0]), geoOn: geo(g[1]), geoOff: geo(g[0]),
+        hits, hit: hits.length ? hits.filter(z => z.on).length / hits.length : NaN, lead: quant(hits.filter(z => z.on).map(z => z.lead), 0.5) };
+    });
+  };
+
+  // ---------- CAPE and the next ten years ----------
+  // At each month end with ten years after it: Shiller's CAPE for the month and the S&P 500's real total return over
+  // the next ten years (annualized; the site's daily series from 1928, CPI-U). Fit: r10 = a + b·ln(CAPE), with the
+  // spread of the misses; the outcomes by CAPE range; and today's CAPE against them.
+  R.CAPE_BINS = [[0, 10], [10, 15], [15, 20], [20, 25], [25, 30], [30, Infinity]];
+  R.cape10 = function () {
+    return memo('cape10', () => {
+      const C = R.m.CAPE, S = Core.S.SPX; if (!C || !S) return null;
+      const me = Array.from(Core.monthEnds).filter(i => i >= S.s && i <= S.e), pts = [];
+      for (let q = 0; q + 120 < me.length; q++) {
+        const i = me[q], j = me[q + 120], k = Core.year[i] * 12 + Core.month[i], c = C.get(k);
+        if (!fin(c) || !fin(S.v[i]) || !fin(S.v[j])) continue;
+        pts.push({ i, k, cape: c, r: Math.pow((S.v[j] / S.v[i]) / (Core.cpi[j] / Core.cpi[i]), 0.1) - 1 });
+      }
+      if (pts.length < 120) return null;
+      const n = pts.length, xs = pts.map(p => Math.log(p.cape)), ys = pts.map(p => p.r);
+      const mx = xs.reduce((s, x) => s + x, 0) / n, my = ys.reduce((s, y) => s + y, 0) / n;
+      let sxy = 0, sxx = 0, syy = 0; for (let q = 0; q < n; q++) { sxy += (xs[q] - mx) * (ys[q] - my); sxx += (xs[q] - mx) ** 2; syy += (ys[q] - my) ** 2; }
+      const b = sxy / sxx, a0 = my - b * mx, res = pts.map((p, q) => ys[q] - (a0 + b * xs[q]));
+      const kNow = C.last, now = C.get(kNow), fitNow = a0 + b * Math.log(now);
+      const bins = R.CAPE_BINS.map(([lo, hi]) => { const zs = pts.filter(p => p.cape >= lo && p.cape < hi); const rs = zs.map(p => p.r);
+        return { lo, hi, n: zs.length, med: quant(rs, 0.5), min: rs.length ? Math.min(...rs) : NaN, max: rs.length ? Math.max(...rs) : NaN, years: [...new Set(zs.map(p => Core.year[p.i]))] }; });
+      const hist = C.v.filter(fin);
+      return { pts, a: a0, b, r2: (sxy * sxy) / (sxx * syy), lo: fitNow + quant(res, 0.1), hi: fitNow + quant(res, 0.9), fitNow, now, kNow, bins,
+        pctl: hist.filter(c => c < now).length / hist.length, first: pts[0].k, last: pts[n - 1].k };
+    });
+  };
+
+  // ---------- the 3× funds under stress ----------
+  // Over every window of h sessions (simulated before launch): the index's total return and the fund's. For index
+  // changes within 2.5 points of each scenario, the fund's median and 10th/90th percentiles; and what a daily-reset 3×
+  // fund does at a volatility sigma over h sessions for the same index change: (1+R)^3 · exp(−(3σ² + 2r + c)·h/252).
+  R.STRESS = { TQ3: [-0.3, -0.2, -0.1, -0.05, 0, 0.05, 0.1, 0.2], SX3: [-0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3] };
+  R.stress = function (fund, h) {
+    return memo('stress:' + fund + ':' + h, () => {
+      const F = R.A[fund], X = R.A[R.VOL_RULE[fund].idx]; if (!F || !X) return null;
+      const s = Math.max(F.s, X.s), e = Math.min(F.e, X.e), pairs = [];
+      for (let i = s; i + h <= e; i++) pairs.push([X.out[i + h] / X.out[i] - 1, F.out[i + h] / F.out[i] - 1]);
+      return { h, n: pairs.length, rows: R.STRESS[fund].map(sc => { const fs = pairs.filter(p => Math.abs(p[0] - sc) <= 0.025).map(p => p[1]);
+        return { sc, n: fs.length, med: quant(fs, 0.5), p10: quant(fs, 0.1), p90: quant(fs, 0.9) }; }) };
+    });
+  };
+  R.lev3 = (R, sigma, r, c, years) => Math.pow(1 + R, 3) * Math.exp(-(3 * sigma * sigma + 2 * r + c) * years) - 1;
+  // the index rise within `years` that takes a 3× fund that is `fdd` below its high back to it, at volatility sigma
+  R.backToHigh = (fdd, sigma, r, c, years) => Math.pow(Math.exp((3 * sigma * sigma + 2 * r + c) * years) / (1 + fdd), 1 / 3) - 1;
 
   // ---------- leverage ----------
   // the vol switch of a fund: 3 while the index's 20-day volatility is below lo, 1 once above hi, else as before

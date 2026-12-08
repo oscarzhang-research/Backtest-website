@@ -6,10 +6,10 @@ import { chromium } from 'playwright';
 import { serve } from '../../scripts/serve.mjs';
 import { readFileSync } from 'fs';
 
-const TABS = { overview: 4, regime: 4, compare: 4, lab: 4, goal: 2, soxl: 8, tqqq: 8, levcmp: 14, chips: 3, research: 10, funds: 0, method: 0 }; // minimum chart canvases
+const TABS = { overview: 4, regime: 0, compare: 4, lab: 4, goal: 2, soxl: 8, tqqq: 8, levcmp: 14, chips: 3, research: 10, funds: 0, method: 0 }; // minimum chart canvases
 const MUST = { // text that must appear once a tab has finished rendering
   en: {
-    regime: ['Bull/bear dashboard: where are we now?', 'Where each index stands: nearer the bottom or the top?', 'How far to the bottom: after past falls of the same depth', 'What would change the read', 'Signs of a top, signs of panic', 'Structural-bear alerts', 'Leverage dial', 'Six layers of indicators and their record', 'Bear-market templates and history', 'The leverage dial: rule, evidence and backtests', 'Holding: keep 3×, switch to 1×, or T-bills?', 'Semiconductor cycle', 'Watchlist (kept by hand)', 'Methods, limits and data'],
+    regime: ['Bull/bear dashboard: where are we now?', 'Today in brief', 'Where each index stands: nearer the bottom or the top?', 'What would change the read', 'Leverage dial', 'Position and history', 'Signals and valuation', 'Leverage and holdings', 'Semiconductors', 'Methods and data'],
     soxl: ['What happened after SOXL fell from its high?', 'Separate falls', 'How to read the table', 'How much further did it fall after buying?', 'Comparing combinations of conditions', 'The falls one by one'],
     tqqq: ['TQQQ: the truth about 3× the Nasdaq-100', 'The whole history: TQQQ vs QQQ', 'What happened after TQQQ fell from its high?', 'Comparing combinations of conditions', 'If you must use TQQQ: eight approaches'],
     levcmp: ['Today’s signals', 'Head to head: growth, drawdowns and risk', 'Holding periods and entry dates', 'Mixes and correlation', 'After a big fall', 'Comparing combinations of conditions: SOXL and TQQQ', 'Ways of holding and investment plans', '① One backtest', 'Why are there percentiles?', '③ Every way of holding side by side', 'When to sell', 'Take profit × stop loss', 'SOXL ahead'],
@@ -17,7 +17,7 @@ const MUST = { // text that must appear once a tab has finished rendering
     method: ['Data health: how current the data are and how the daily updates went', 'The last 8 data-update runs on GitHub'],
   },
   zh: {
-    regime: ['牛熊仪表盘：现在处在什么状态？', '今天的位置：离底部近，还是离顶部近？', '离底部还有多远：历史上跌到同样深度之后', '什么情况下判断要改', '顶部迹象与恐慌迹象', '结构性熊市警报', '杠杆刻度盘', '六层指标与它们的历史', '熊市模板与历史', '杠杆刻度盘：规则、证据与回测', '持有中：继续 3 倍、换 1 倍，还是国库券？', '半导体周期', '观察清单（手工记录）', '方法、局限与数据'],
+    regime: ['牛熊仪表盘：现在处在什么状态？', '今日综述', '今天的位置：离底部近，还是离顶部近？', '什么情况下判断要改', '杠杆刻度盘', '位置与历史', '信号与估值', '杠杆与持仓', '半导体', '方法与数据'],
     soxl: ['SOXL 从高点下跌之后发生了什么？', '独立下跌', '怎么读这张表', '买入后最多还会再跌多少？', '条件组合对比', '逐轮明细'],
     tqqq: ['TQQQ 专题：三倍纳指100 的真相', '全部历史：TQQQ vs QQQ', 'TQQQ 从高点下跌之后发生了什么？', '条件组合对比', '如果一定要用 TQQQ：8 种用法对比'],
     levcmp: ['今日信号', '核心对比：增长、回撤与风险', '持有期与入场时点', '组合与相关性', '大跌之后', '条件组合对比：SOXL 与 TQQQ', '不同持有方式与定投计划', '① 单次回测', '为什么会有不同的分位数？', '③ 全部持有方式一起比', '什么时候卖', '止盈 × 止损', 'SOXL 跑赢'],
@@ -91,48 +91,77 @@ for (const lang of ['en', 'zh']) {
   }
 }
 
-// the bull/bear tab: an indicator opens with its chart, its table and the bear-market peaks; the controls redraw; the
-// live-price box of the hold-or-switch study works; without data/regime-data.js the tab says so and still renders what
-// the site's prices allow, and the overview's snapshot falls back
+// the bull/bear tab, page by page: every section renders (with its charts) and its controls redraw; an indicator opens
+// with its chart, its table and the bear-market peaks; the live-price box of the hold-or-switch study works; without
+// data/regime-data.js the tab says so and still renders what the site's prices allow
+const RG_PAGES = {
+  now: { secs: ['rg-sum', 'rg-now', 'rg-trig', 'rg-dial-now'], charts: 0 },
+  history: { secs: ['rg-pos', 'rg-paths', 'rg-conv', 'rg-bulls', 'rg-tpl'], charts: 4 },
+  signals: { secs: ['rg-alerts', 'rg-score', 'rg-signs', 'rg-cape', 'rg-layers', 'rg-watch'], charts: 1 },
+  lev: { secs: ['rg-stress', 'rg-dial', 'rg-f3'], charts: 2 },
+  semi: { secs: ['rg-semi'], charts: 1 },
+  method: { secs: ['rg-method'], charts: 0 },
+};
 for (const [lang, missing] of [['zh', false], [null, true]]) {
   const { ctx, page, errors } = await open(lang, 'regime', null, missing ? { block: /data\/regime-data\.js$/ } : null);
   await page.waitForTimeout(2500);
   const problems = [];
   const warn = await page.evaluate(() => !!document.querySelector('#view-regime .callout.warn'));
   if (missing !== warn) problems.push(missing ? 'no warning without the regime data' : 'a missing-data warning with the data present');
-  await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); if (d) d.open = true; });
-  await page.waitForTimeout(1500);
-  const ind = await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); return d ? { charts: d.querySelectorAll('.chart canvas').length, rows: d.querySelectorAll('table.rg-cond tbody tr').length, peaks: d.querySelectorAll('.rg-peak').length, text: d.innerText } : null; });
-  if (!ind) problems.push('no yield-curve indicator');
-  else {
-    if (ind.charts < 1) problems.push('the opened indicator has no chart');
-    if (ind.rows < (missing ? 1 : 5)) problems.push(`the opened indicator's table has ${ind.rows} rows`);
-    if (ind.peaks < (missing ? 1 : 30)) problems.push(`only ${ind.peaks} bear-market peaks marked`);
+  const q = (sel) => page.evaluate((s0) => document.querySelectorAll(s0).length, sel);
+  const text = (id) => page.evaluate((x) => (document.getElementById(x) || {}).innerText || '', id);
+  const goto = async (pg) => { await page.click(`#rgPage button[data-v="${pg}"]`); await page.waitForTimeout(1800); };
+  for (const [pg, spec] of Object.entries(RG_PAGES)) {
+    if (pg !== 'now') await goto(pg);
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#view-regime section.card.study')].map(x => x.id));
+    for (const id of spec.secs) if (!ids.includes(id)) problems.push(`page ${pg}: no ${id}`);
+    const charts = await q('#view-regime .chart canvas');
+    if (!missing && charts < spec.charts) problems.push(`page ${pg}: ${charts} charts (expected ≥ ${spec.charts})`);
+    const txt = await page.evaluate(() => document.getElementById('view-regime').innerText);
+    if (/\bNaN\b|undefined|\bnull\b|Infinity/.test(txt)) problems.push(`page ${pg}: NaN/undefined/null in text`);
+    if (pg === 'now') {
+      if ((await q('#rg-now .rg-phase')) !== 3 || (await q('#rg-now .rg-ruler')) !== 3) problems.push('position cards: phases or rulers missing');
+      if ((await q('#rg-sum li')) < 6) problems.push('the summary has too few lines');
+      if ((await q('#rg-trig tbody tr')) < 5) problems.push('too few conditions that would change the read');
+    }
+    if (pg === 'history') {
+      if ((await q('#rg-pos table.data tbody tr')) < 5) problems.push('the falls table is short');
+      if (!missing) {
+        if ((await q('#rg-paths .chart canvas')) < 2) problems.push('the path charts are missing');
+        if ((await q('#rg-conv table.data tbody tr')) < 8) problems.push('the conversion and phase tables are short');
+        if ((await q('#rg-bulls tbody tr')) < 5) problems.push('too few bull markets');
+        await page.click('#rgPos button[data-v="SOX"]'); await page.waitForTimeout(1800);
+        if (!/1994/.test(await text('rg-pos'))) problems.push('the semiconductor falls are not compared from 1994');
+        if ((await q('#rg-paths .chart canvas')) < 2) problems.push('the path charts did not redraw');
+        await page.click('#rgTpl button[data-v="SOX"]'); await page.waitForTimeout(1200);
+        if (!/2000-03-10|2000-06-21/.test(await text('rg-tpl'))) problems.push('the semiconductor bear markets do not list 2000');
+      }
+    }
+    if (pg === 'signals') {
+      if ((await q('#rg-score tbody tr')) < (missing ? 5 : 20)) problems.push('the scorecard is short'); // without the regime data only the price-based indicators
+      if ((await q('#rg-signs ul.rg-signs li')) < 10) problems.push('too few signs of a top or of panic');
+      await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); if (d) d.open = true; });
+      await page.waitForTimeout(1500);
+      const ind = await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); return d ? { charts: d.querySelectorAll('.chart canvas').length, rows: d.querySelectorAll('table.rg-cond tbody tr').length, peaks: d.querySelectorAll('.rg-peak').length } : null; });
+      if (!ind) problems.push('no yield-curve indicator');
+      else {
+        if (ind.charts < 1) problems.push('the opened indicator has no chart');
+        if (ind.rows < (missing ? 1 : 5)) problems.push(`the opened indicator's table has ${ind.rows} rows`);
+        if (ind.peaks < (missing ? 1 : 30)) problems.push(`only ${ind.peaks} bear-market peaks marked`);
+      }
+      await page.click('#rgH button[data-v="63"]'); await page.waitForTimeout(1500);
+      const kept = await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); return d && d.open && d.querySelectorAll('table.rg-cond tbody tr').length; });
+      if (!kept) problems.push('changing the horizon closed or emptied the open indicator');
+      if (!missing && !(await q('#rg-cape .chart canvas'))) problems.push('no CAPE chart');
+    }
+    if (pg === 'lev') {
+      if ((await q('#rg-stress tbody tr')) < 8) problems.push('the stress test is short');
+      await page.click('#rgStressF button[data-v="SX3"]'); await page.waitForTimeout(1200);
+      if (!/SOXL/.test(await text('rg-stress'))) problems.push('the stress test did not switch to SOXL');
+      await page.fill('#rgF3px', '500'); await page.press('#rgF3px', 'Enter'); await page.waitForTimeout(1500);
+      if (!/按输入的盘中价|at the typed price/.test(await text('rg-f3'))) problems.push('the live price was not used');
+    }
   }
-  // where each index stands: three cards with a phase and a ruler; the detail has a chart, five groups and the falls
-  const pos = await page.evaluate(() => ({ phases: document.querySelectorAll('#rg-now .rg-phase').length, rulers: document.querySelectorAll('#rg-now .rg-ruler').length,
-    chart: document.querySelectorAll('#rg-pos .chart canvas').length, rows: document.querySelectorAll('#rg-pos table.data tbody tr').length, trig: document.querySelectorAll('#rg-trig tbody tr').length, signs: document.querySelectorAll('#rg-signs ul.rg-signs li').length }));
-  if (pos.phases !== 3 || pos.rulers !== 3) problems.push(`position cards: ${pos.phases} phases, ${pos.rulers} rulers`);
-  if (!pos.chart) problems.push('no chart of past falls');
-  if (pos.rows < 5) problems.push(`the falls table has ${pos.rows} rows`);
-  if (pos.trig < 5) problems.push(`only ${pos.trig} conditions that would change the read`);
-  if (pos.signs < 10) problems.push(`only ${pos.signs} signs of a top or of panic`);
-  if (!missing) {
-    await page.click('#rgPos button[data-v="SOX"]'); await page.waitForTimeout(1500);
-    const sox = await page.evaluate(() => document.getElementById('rg-pos').innerText);
-    if (!/1994/.test(sox)) problems.push('the semiconductor falls are not compared from 1994');
-  }
-  await page.click('#rgH button[data-v="63"]'); await page.waitForTimeout(1500);
-  const kept = await page.evaluate(() => { const d = document.getElementById('rg-i-curveInv18'); return d && d.open && d.querySelectorAll('table.rg-cond tbody tr').length; });
-  if (!kept) problems.push('changing the horizon closed or emptied the open indicator');
-  await page.click('#rgTpl button[data-v="SOX"]'); await page.waitForTimeout(1200);
-  const tpl = await page.evaluate(() => document.getElementById('rg-tpl').innerText);
-  if (!missing && !/2000-03-10|2000-06-21/.test(tpl)) problems.push('the semiconductor bear markets do not list 2000');
-  await page.fill('#rgF3px', '500'); await page.press('#rgF3px', 'Enter'); await page.waitForTimeout(1500);
-  const f3 = await page.evaluate(() => document.getElementById('rg-f3').innerText);
-  if (!/按输入的盘中价|at the typed price/.test(f3)) problems.push('the live price was not used');
-  const txt = await page.evaluate(() => document.getElementById('view-regime').innerText);
-  if (/\bNaN\b|undefined|\bnull\b/.test(txt)) problems.push('NaN/undefined/null in text');
   await page.evaluate(() => { localStorage.removeItem('longrun.regime'); });
   if (errors.length) problems.push('errors: ' + errors.slice(0, 3).join(' | '));
   report(`regime ${missing ? 'no data' : 'controls'}`, problems);
