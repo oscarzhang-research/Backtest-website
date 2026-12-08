@@ -20,6 +20,20 @@ jobs:
           node-version: 22
       - run: npm test
 
+  # The daily update commits new data only when the unit tests pass on them, so a test that passes or fails depending
+  # on where the newest session falls stops the update the day it trips. Run them with the data ending on each of the
+  # last 20 sessions to find such a test before then.
+  rewind:
+    name: Unit tests with the data ending on each of the last 20 sessions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/rewind-tests.js --sessions 20
+
   browser:
     name: Browser smoke test (every tab)
     # Pinned: Playwright 1.56.1 cannot install Chromium's dependencies on Ubuntu 26.04 (ubuntu-latest since 2026-11).

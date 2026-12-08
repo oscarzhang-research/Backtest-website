@@ -73,21 +73,26 @@ async function yahoo(symbol, fromDay, toDay, opt = {}) {
 }
 
 // U.S. Treasury daily rate files (no key): one CSV per year. type: 'daily_treasury_bill_rates' or 'daily_treasury_yield_curve'.
-// Returns Map('YYYY-MM-DD' -> number|null) for the given column, e.g. '13 WEEKS BANK DISCOUNT' or '10 Yr'.
+// Returns Map('YYYY-MM-DD' -> number|null) for the given column, e.g. '13 WEEKS BANK DISCOUNT' or '10 Yr'. A year that
+// cannot be read (the new year's file before its first observation, an outage) is skipped as long as another year was
+// read, and listed in the map's `issues`; with none read, it throws.
 async function treasury(type, column, years) {
-  const out = new Map();
+  const out = new Map(), issues = [];
   for (const y of years) {
-    const txt = await getText(`https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=${type}&field_tdr_date_value=${y}&page&_format=csv`);
-    const lines = txt.trim().split(/\r?\n/); const head = lines.shift().split(',').map(x => x.replace(/"/g, '').trim());
-    const c = head.indexOf(column); if (c < 0) throw new Error(`Treasury ${type} ${y}: no "${column}" column`);
-    for (const ln of lines) {
-      const f = ln.split(','); const m = (f[0] || '').replace(/"/g, '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!m) continue;
-      const v = (f[c] || '').replace(/"/g, '').trim(); const x = v === '' || v === 'N/A' ? null : +v;
-      out.set(`${m[3]}-${m[1]}-${m[2]}`, Number.isFinite(x) ? x : null);
-    }
+    try {
+      const txt = await getText(`https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=${type}&field_tdr_date_value=${y}&page&_format=csv`);
+      const lines = txt.trim().split(/\r?\n/); const head = lines.shift().split(',').map(x => x.replace(/"/g, '').trim());
+      const c = head.indexOf(column); if (c < 0) throw new Error(`Treasury ${type} ${y}: no "${column}" column`);
+      for (const ln of lines) {
+        const f = ln.split(','); const m = (f[0] || '').replace(/"/g, '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!m) continue;
+        const v = (f[c] || '').replace(/"/g, '').trim(); const x = v === '' || v === 'N/A' ? null : +v;
+        out.set(`${m[3]}-${m[1]}-${m[2]}`, Number.isFinite(x) ? x : null);
+      }
+    } catch (e) { issues.push(`${y}: ${e.message}`); }
   }
-  if (!out.size) throw new Error(`Treasury ${type}: no observations`);
-  return new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  if (!out.size) throw new Error(`Treasury ${type}: no observations${issues.length ? ' (' + issues.join('; ') + ')' : ''}`);
+  const res = new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1))); res.issues = issues;
+  return res;
 }
 // monthly averages of a daily Map, for months with at least 10 observations (the last month only once it is over)
 function monthlyMean(daily, lastDay) {
@@ -143,11 +148,13 @@ async function fetchAll(data, opts = {}) {
   // T-bill rate: the Treasury's 13-week bill rate on a discount basis (FRED's DTB3 until 2025-12-19)
   const rfFrom = Math.min(dayNum(data.rfThrough || RF_EXACT_UNTIL), last) - 70;
   src.tbill = await optional('Treasury bill rates', () => treasury('daily_treasury_bill_rates', '13 WEEKS BANK DISCOUNT', years(rfFrom, to)));
+  for (const x of (src.tbill && src.tbill.issues) || []) src.issues.push(`Treasury bill rates, year ${x}`);
   src.tbillName = 'U.S. Treasury 13-week bill';
   // 10-year yield: monthly averages of the Treasury's daily 10-year par yield (what H.15 and FRED's GS10 average)
   if (data.lr && data.lr.y10) {
     const y10From = dayNum(monthIso(monthKey(data.lr.y10.m0) + data.lr.y10.v.length - 7) + '-01');
     const daily = await optional('Treasury yield curve', () => treasury('daily_treasury_yield_curve', '10 Yr', years(y10From, to)));
+    for (const x of (daily && daily.issues) || []) src.issues.push(`Treasury yield curve, year ${x}`);
     src.gs10 = daily ? monthlyMean(daily, now.toISOString().slice(0, 10)) : null;
   } else src.gs10 = null;
   // CPI-U, not seasonally adjusted (BLS series CUUR0000SA0, the same as FRED's CPIAUCNS)
