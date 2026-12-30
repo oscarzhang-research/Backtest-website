@@ -59,7 +59,9 @@
   const noteP = (o) => h('p', { class: 'note' }, L(o));
   // open one of the tab's pages at a section (or an indicator's card, opened)
   function openAt(page, id) {
-    RS.page = page; save(); App.renderView('regime');
+    const y = root.scrollY; RS.page = page; save();
+    if (App.current === 'regime') App.renderView('regime'); else { App.rendered.regime = false; App.show('regime', { noHash: true, noScroll: true }); }
+    App.mark(y);
     setTimeout(() => { const el = document.getElementById(id); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
   const volPctl = (key, v) => { // share of days since 2010 with a lower 20-day volatility
@@ -1106,7 +1108,7 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
     const late = lateSources(); if (late.length) el.appendChild(h('div', { class: 'callout warn small' }, (zh() ? '有数据断更太久，用到它们的判断暂时缺着：' : 'Some sources have been silent for too long; what depends on them is missing for now: ') + late.join(zh() ? '、' : ', ') + (zh() ? '。' : '.')));
     const pages = PAGES(), page = pages.find(p => p[0] === RS.page) || pages[0];
     el.appendChild(h('div', { class: 'controls rg-pages' }, U.seg('rgPage', pages.map(p => [p[0], L(p[1])]), page[0], (v) => {
-      RS.page = v; save(); App.renderView('regime');
+      const y = root.scrollY; RS.page = v; save(); App.renderView('regime'); App.mark(y);
       requestAnimationFrame(() => { const s0 = document.getElementById('rgPage'); if (s0 && s0.getBoundingClientRect().top < 0) s0.scrollIntoView({ block: 'start' }); });
     })));
     const toc = h('nav', { class: 'toc', 'aria-label': 'Contents' }); el.appendChild(toc);
@@ -1119,6 +1121,9 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
     for (const c of cards) { const t0 = c.querySelector('.card-head h3'); toc.appendChild(h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, t0 ? t0.textContent : c.id)); }
     if (cards.length < 3) toc.remove();
   };
+  // the page in the address (#regime/edge); setSub: true when it opens another page
+  V.sub = () => (PAGES().some(p => p[0] === RS.page) ? RS.page : 'now');
+  V.setSub = (p) => { if (!p || p === V.sub() || !PAGES().some(q => q[0] === p)) return false; RS.page = p; save(); return true; };
   V.onShow = function () { setTimeout(U.resizeAll, 20); };
   App.register('regime', V);
 })(window);

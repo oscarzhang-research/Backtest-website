@@ -107,6 +107,18 @@ const RG_PAGES = {
   lev: { secs: ['rg-dial', 'rg-stress', 'rg-f3'], charts: 2 },
   method: { secs: ['rg-method'], charts: 0 },
 };
+// the address names the tab and the Bull/Bear page; Back returns to the step before, where the reader was
+if (on('regime')) {
+  const { ctx, page, errors } = await open('zh', 'overview'); const problems = [];
+  const at = () => page.evaluate(() => { const v = [...document.querySelectorAll('.view')].find(x => x.offsetHeight); return `${location.hash} ${v.id} ${Math.round(scrollY / 50) * 50}`; });
+  const see = async (what, want) => { await page.waitForTimeout(900); const a = await at(); if (a !== want) problems.push(`${what}: ${a}, not ${want}`); };
+  await page.evaluate(() => scrollTo({ top: 400, behavior: 'instant' })); await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('.tab[data-view="regime"]').click()); await see('a tab', '#regime/now view-regime 0');
+  await page.click('#rgPage button[data-v="edge"]'); await page.waitForTimeout(900); if (!(await at()).startsWith('#regime/edge view-regime')) problems.push('a page inside the tab: ' + await at());
+  await page.goBack(); await see('Back to the page', '#regime/now view-regime 0'); await page.goBack(); await see('Back to the overview', '#overview view-overview 400'); await page.goForward(); await see('Forward', '#regime/now view-regime 0');
+  await page.goto('about:blank'); await page.goto(base + '#regime/semi'); await page.waitForTimeout(1500); if (!(await page.$('#rg-semi'))) problems.push('an address with a page does not open it');
+  problems.push(...errors); report('back, forward and addresses', problems); await ctx.close();
+}
 // on a phone the summary is one block per index, with nothing cut off
 if (on('regime')) {
   const { ctx, page, errors } = await open('zh', 'regime', null, { width: 390 }); await page.waitForSelector('#rg-sum .rg-mini', { timeout: 15000 }).catch(() => {});

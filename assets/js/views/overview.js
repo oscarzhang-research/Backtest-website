@@ -313,7 +313,7 @@
   function lamps(zh) {
     const X = root.Regime.rel, T = X && X.lights('NDX'); if (!T || T.now < 0) return null; const r = T.below[T.now];
     return h('p', { class: 'small', style: { marginTop: '10px' } }, zh ? `判断“跌破 200 日线之后还会不会再大跌”，最有用的三盏灯（收益率曲线倒挂过、银行收紧放贷、消费者信心大降）今天亮 ${T.now} 盏。纳指100 在 200 日线下方、亮 ${T.now} 盏的 ${r.n} 个月末里，之后一年再跌 20% 的有 ${r.hit} 个；三盏全亮时是 ${T.below[3].hit}/${T.below[3].n}。 ` : `Three lights say most about whether a fall below the 200-day average goes much further (a yield curve inverted of late, banks tightening lending, consumer sentiment well down): ${T.now} on today. Of ${r.n} month ends with the Nasdaq-100 below its average and ${T.now} on, ${r.hit} were followed by a further 20% fall within a year; with all three on, ${T.below[3].hit} of ${T.below[3].n}. `,
-      h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); App.show('regime'); root.RegimeKit.openAt('links', 'rg-lights'); } }, zh ? '看依据 →' : 'See the evidence →'));
+      h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); root.RegimeKit.openAt('links', 'rg-lights'); } }, zh ? '看依据 →' : 'See the evidence →'));
   }
   // where the three indices stand in the bull/bear cycle, by the Bull/Bear tab's definitions (null without its modules)
   function regimeNow() {
