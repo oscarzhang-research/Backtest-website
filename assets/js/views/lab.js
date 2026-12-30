@@ -667,8 +667,11 @@
     return card;
   }
 
+  // how many of the strategies are switched on, as shown in the panel's title
+  const onCount = () => ` (${LS.strategies.filter(s => s.on).length}/${LS.strategies.length})`;
   V.renderStrategies = function () {
     const tk = U.tokens(); const host = V.parts.strats; U.clear(host);
+    if (V.parts.count) V.parts.count.textContent = onCount();
     LS.strategies.forEach(s => host.appendChild(strategyCard(s, tk)));
     const full = LS.strategies.length >= MAXS;
     const addSel = U.select('addType', typeOptions(['', t('lab.add')]), '', (v) => { if (v && !v.startsWith('__')) V.add(v); });
@@ -1080,7 +1083,7 @@
         h('div', { class: 'fieldgrid' }, U.ctl(t('start'), startIn), U.ctl(t('end'), endIn)),
         h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'lbl xs muted' }, I18N.lang === 'zh' ? '从著名的高点/低点开始' : 'Start at a famous top or bottom'), presetBtns)),
       h('div', { class: 'card stack' }, h('div', { class: 'panel-title' }, t('lab.funding')), fundGrid),
-      h('details', { class: 'card', open: (root.innerWidth || 1200) > 980 }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.strategies') + ' (' + LS.strategies.filter(s => s.on).length + '/' + LS.strategies.length + ')' + ((root.innerWidth || 1200) > 980 ? '' : (I18N.lang === 'zh' ? ' · 点击展开编辑' : ' · tap to edit'))), h('div', { style: { marginTop: '10px' } }, V.parts.strats)),
+      h('details', { class: 'card', open: (root.innerWidth || 1200) > 980 }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.strategies'), V.parts.count = h('span', null, onCount()), ((root.innerWidth || 1200) > 980 ? '' : (I18N.lang === 'zh' ? ' · 点击展开编辑' : ' · tap to edit'))), h('div', { style: { marginTop: '10px' } }, V.parts.strats)),
       h('details', { class: 'card' }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.advanced')), h('div', { style: { marginTop: '10px' } }, adv)),
     );
     V.parts.out = h('div', { class: 'stack' });

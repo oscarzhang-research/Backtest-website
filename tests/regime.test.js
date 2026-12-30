@@ -1,5 +1,6 @@
 // The bull/bear dashboard's calculations (assets/js/regime.js) on the site's data, and the hand-kept figures.
 'use strict';
+process.env.DATA_THROUGH = '2026-12-28'; // findings hold on these data; the newest are checked in tests/today.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

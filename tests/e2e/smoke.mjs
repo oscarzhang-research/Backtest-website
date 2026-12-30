@@ -46,7 +46,7 @@ const GH_FIX = {
 };
 // opts.now: the clock the page's freshness check uses (window.__NOW__)
 async function open(lang, hash, live, opts) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: (opts && opts.width) || 1280, height: 900 } });
   if (lang) await ctx.addInitScript((lg) => { try { localStorage.setItem('longrun.lang', JSON.stringify(lg)); } catch (e) { /* ignore */ } }, lang);
   if (opts && opts.now) await ctx.addInitScript((t) => { window.__NOW__ = t; }, opts.now);
   if (opts && opts.block) await ctx.route(opts.block, (r) => r.abort()); // a data file that fails to load
@@ -107,6 +107,13 @@ const RG_PAGES = {
   lev: { secs: ['rg-dial', 'rg-stress', 'rg-f3'], charts: 2 },
   method: { secs: ['rg-method'], charts: 0 },
 };
+// on a phone the summary is one block per index, with nothing cut off
+if (on('regime')) {
+  const { ctx, page, errors } = await open('zh', 'regime', null, { width: 390 }); await page.waitForSelector('#rg-sum .rg-mini', { timeout: 15000 }).catch(() => {});
+  const r = await page.evaluate(() => ({ n: document.querySelectorAll('#rg-sum .rg-mini > div').length, cells: [...document.querySelectorAll('#rg-sum .cells > div')].filter(e => e.innerText.trim() && e.scrollWidth <= e.clientWidth + 1).length, over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
+  const problems = []; if (r.n !== 3 || r.cells !== 18) problems.push(`${r.n} blocks with ${r.cells} readable cells`); if (r.over) problems.push('the page is wider than the phone'); problems.push(...errors);
+  report('regime summary on a phone', problems); await ctx.close();
+}
 for (const [lang, missing] of on('regime') ? [['zh', false], [null, true]] : []) {
   const { ctx, page, errors } = await open(lang, 'regime', null, missing ? { block: /data\/regime-data\.js$/ } : null);
   await page.waitForTimeout(2500);
@@ -143,6 +150,7 @@ for (const [lang, missing] of on('regime') ? [['zh', false], [null, true]] : [])
     if (pg === 'edge' && !missing) { // the index picked on the page before still applies
       if (!/费城半导体/.test(await text('rg-low'))) problems.push('the index picked is not carried to the next page');
       if ((await q('#rg-vote tbody tr')) !== 6) problems.push('not six ways of calling it');
+      const turns = await page.evaluate(() => [...document.querySelectorAll('#rg-vote tbody tr')].map(r => r.children[2].innerText.trim())); if (turns.filter(x => /转牛|转熊|改口/.test(x)).length !== 6) problems.push('not every method says what would change its call: ' + turns.join(' / '));
       if ((await q('#rg-low tbody tr')) < 8) problems.push('the table of rebounds is short');
       if ((await q('#rg-conv table.data tbody tr')) < 8) problems.push('the conversion and phase tables are short');
       const before = await text('rg-sig'); if ((await q('#rg-sig tbody tr')) < 12) problems.push('too few signals of a turn');

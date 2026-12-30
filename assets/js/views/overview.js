@@ -140,7 +140,7 @@
     items.push({ k: U.pct(mS.cagr, 1) + ' vs ' + U.pct(mP.cagr, 1),
       title: { zh: '半导体：收益更高，回撤也更深', en: 'Semis: higher return, deeper falls' },
       text: { zh: `${Core.iso(a)} 至今，SMH 年化 ${U.pct(mS.cagr, 1)}、标普500 ${U.pct(mP.cagr, 1)}；1 万美元分别变成 ${U.moneyShort(1e4 * S.SMH.v[e] / S.SMH.v[a])} 和 ${U.moneyShort(1e4 * S.SPX.v[e] / S.SPX.v[a])}。代价是最大回撤 ${U.pct(mS.mdd, 0)} 对 ${U.pct(mP.mdd, 0)}，波动率约为 ${(mS.vol / mP.vol).toFixed(1)} 倍。`, en: `Since ${Core.iso(a)}, SMH returned ${U.pct(mS.cagr, 1)} a year against ${U.pct(mP.cagr, 1)} for the S&P 500; $10k became ${U.moneyShort(1e4 * S.SMH.v[e] / S.SMH.v[a])} versus ${U.moneyShort(1e4 * S.SPX.v[e] / S.SPX.v[a])}. The price: a ${U.pct(mS.mdd, 0)} versus ${U.pct(mP.mdd, 0)} max drawdown and about ${(mS.vol / mP.vol).toFixed(1)}× the volatility.` },
-      go: () => { App.show('compare'); } });
+      go: () => { App.show('compare'); }, cta: { zh: '打开走势对比 →', en: 'Open Compare →' } });
     // F3 QQQ underwater
     const q = Core.metrics(S.QQQ.v, S.QQQ.s, Core.N - 1);
     items.push({ k: U.dur(Core.days[q.mddRecI] - Core.days[q.mddPeakI]),
@@ -167,7 +167,7 @@
     for (const it of items) {
       const el = h('article', { class: 'finding', id: it.id || null },
         h('div', { class: 'k' }, it.k), h('h4', null, L(it.title)), h('p', null, L(it.text)),
-        h('div', { class: 'go' }, h('button', { class: 'linkbtn', type: 'button', onclick: it.go }, I18N.lang === 'zh' ? '查看研究 →' : 'See the study →')));
+        h('div', { class: 'go' }, h('button', { class: 'linkbtn', type: 'button', onclick: it.go }, it.cta ? L(it.cta) : I18N.lang === 'zh' ? '查看研究 →' : 'See the study →')));
       container.appendChild(el);
     }
     // run schwab async
@@ -311,7 +311,7 @@
   // the three lights of the Bull/Bear tab (yield curve, bank lending, sentiment): how many are on, and what followed on the
   // Nasdaq-100 below its 200-day average with as many on
   function lamps(zh) {
-    const X = root.Regime.rel, T = X && X.lights('NDX'); if (!T) return null; const r = T.below[T.now];
+    const X = root.Regime.rel, T = X && X.lights('NDX'); if (!T || T.now < 0) return null; const r = T.below[T.now];
     return h('p', { class: 'small', style: { marginTop: '10px' } }, zh ? `判断“跌破 200 日线之后还会不会再大跌”，最有用的三盏灯（收益率曲线倒挂过、银行收紧放贷、消费者信心大降）今天亮 ${T.now} 盏。纳指100 在 200 日线下方、亮 ${T.now} 盏的 ${r.n} 个月末里，之后一年再跌 20% 的有 ${r.hit} 个；三盏全亮时是 ${T.below[3].hit}/${T.below[3].n}。 ` : `Three lights say most about whether a fall below the 200-day average goes much further (a yield curve inverted of late, banks tightening lending, consumer sentiment well down): ${T.now} on today. Of ${r.n} month ends with the Nasdaq-100 below its average and ${T.now} on, ${r.hit} were followed by a further 20% fall within a year; with all three on, ${T.below[3].hit} of ${T.below[3].n}. `,
       h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); App.show('regime'); root.RegimeKit.openAt('links', 'rg-lights'); } }, zh ? '看依据 →' : 'See the evidence →'));
   }

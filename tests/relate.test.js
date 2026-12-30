@@ -1,6 +1,7 @@
 // How the bull/bear dashboard's variables relate (assets/js/relate.js): each result is recomputed here in the plainest way,
 // and what history has already settled is pinned (past bear markets, past episodes), so new data cannot change it.
 'use strict';
+process.env.DATA_THROUGH = '2026-12-28'; // findings hold on these data; the newest are checked in tests/today.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -179,6 +180,29 @@ test('without the regime data nothing breaks: what needs them is empty', () => {
   } finally { delete require.cache[p1]; delete require.cache[p2]; }
 });
 
+test('what makes a method change its call: the level worked out the evening before decides every past change', opt, () => {
+  const e = Core.N - 1; for (const k of KEYS) assert.equal(R.measures(k).e, e);
+  for (const k of KEYS) {
+    const v = R.measures(k).v, a = X.from(k) + 260;
+    for (const id of X.METHODS.filter(m => m !== 'ms')) {
+      const o = X.method(k, id); let turns = 0;
+      for (let i = a; i < e; i++) {
+        if (o[i] < 0 || o[i + 1] < 0 || (o[i] === o[i + 1] && i % 7)) continue; // every change, and one day in seven without
+        const z = X.flip(k, id, i), x = v[i + 1], turn = z.to ? x >= z.level : id === 'rule' || id === 'filter' ? x <= z.level : x < z.level;
+        assert.equal(turn, o[i + 1] !== o[i], `${k} ${id} ${Core.iso(i)}: ${x} against ${z.level}`); if (turn) turns++;
+      }
+      assert.ok(turns > 20, `${k} ${id}: ${turns} changes`);
+    }
+    // today: the call each method makes now, and the closest ones
+    const V = X.votes(k); for (const z of V.list) { assert.equal(z.flip.now, z.now); assert.equal(z.flip.to, 1 - z.now); if (z.id !== 'ms') assert.ok((z.flip.level > 0 || z.id === 'cross') && Math.abs(z.flip.level / v[e] - 1 - z.flip.dist) < 1e-9, `${k} ${z.id} ${z.flip.level}`); /* averages far apart: no close above zero would make them cross in a day */ else assert.ok(z.now ? z.flip.drop < 0 || Number.isNaN(z.flip.drop) : z.flip.weeks !== 0); }
+    assert.deepEqual(V.near.map(z => z.id), V.list.filter(z => z.flip.near).map(z => z.id));
+  }
+  // the index stays where it is: the averages roll on, checked against a plain simulation
+  for (const k of KEYS) { const v = Array.from(R.measures(k).v.slice(0, e + 1)), p = v[e], w = v.concat(new Array(X.FLAT).fill(p)), avg = (i, n) => w.slice(i - n + 1, i + 1).reduce((s, q) => s + q, 0) / n;
+    const first = (f) => { const now = f(e); for (let j = 1; j <= X.FLAT; j++) if (f(e + j) !== now) return j; return -1; };
+    assert.equal(X.flip(k, 'ma200').flat, first(i => w[i] >= avg(i, 200) - 1e-9)); assert.equal(X.flip(k, 'cross').flat, first(i => avg(i, 50) >= avg(i, 200) - 1e-9)); assert.equal(X.flip(k, 'mom').flat, first(i => w[i] >= w[i - 252])); }
+});
+
 test('three lights: each group by hand, the rise with the count, and the years that had no part in the choice', opt, () => {
   for (const k of KEYS) {
     const L = X.lights(k), S = X.LIGHTS.map(id => R.state(id)), x = R.measures(k), o = R.A[k].out, dd = R.ASSETS[k].dd, g = [0, 1].map(() => [0, 1, 2, 3].map(() => [0, 0]));
@@ -186,7 +210,7 @@ test('three lights: each group by hand, the rise with the count, and the years t
     [L.below, L.above].forEach((rows, a) => rows.forEach((r, c) => { assert.equal(r.n, g[a][c][0], `${k} ${a} ${c}`); assert.equal(r.hit, g[a][c][1], `${k} ${a} ${c} deep falls`); }));
     // below the 200-day average the odds of a deep fall rise with the lights: rare with none, usual with three
     assert.ok(L.below[0].share < 0.2 && L.below[2].share > 0.3 && L.below[3].share > 0.8, k + ' ' + L.below.map(r => r.share.toFixed(2))); assert.ok(L.p < 0.03, `${k} p ${L.p}`);
-    assert.equal(L.now, L.on.reduce((a, b) => a + b, 0)); for (const b of L.bears) assert.ok(b.at.every(c => c >= 0 && c <= 3));
+    assert.equal(L.now, L.on.some(s => s < 0) ? -1 : L.on.reduce((a, b) => a + b, 0)); for (const b of L.bears) assert.ok(b.at.every(c => c >= 0 && c <= 3));
     const O = X.lightsOos(k); assert.ok(O.lights > 0 && O.curve > 0, k + ' both beat the average forecast');
   }
   // the S&P 500 in 1954–89, before the survey of banks: settled

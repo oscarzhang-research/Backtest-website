@@ -116,9 +116,16 @@
   // The same when several events belong to one fall and move together: whole falls are drawn again (with replacement, fixed
   // seed). p: twice the share of draws on the other side of 0.5; lo, hi: the 90% interval of the AUC.
   X.fallTest = function (xs, ys, gs, B) {
-    const by = new Map(); for (let i = 0; i < xs.length; i++) if (fin(xs[i])) { if (!by.has(gs[i])) by.set(gs[i], []); by.get(gs[i]).push(i); }
-    const G = [...by.values()], a0 = X.auc(xs, ys), rnd = lcg(71), d = []; B = B || 400; if (!fin(a0)) return { auc: NaN, p: NaN };
-    for (let b = 0; b < B; b++) { const x = [], y = []; for (let k = 0; k < G.length; k++) for (const i of G[Math.floor(rnd() * G.length)]) { x.push(xs[i]); y.push(ys[i]); } const a = aucR(ranks(x), y); if (fin(a)) d.push(a); }
+    const by = new Map(), at = []; for (let i = 0; i < xs.length; i++) if (fin(xs[i])) { if (!by.has(gs[i])) by.set(gs[i], by.size); at.push(i); }
+    const G = by.size, a0 = X.auc(xs, ys), rnd = lcg(71), d = []; B = B || 400; if (!fin(a0)) return { auc: NaN, p: NaN };
+    // The events stay sorted by value; a draw only sets how often each fall counts (m), so nothing has to be sorted again.
+    at.sort((a, b) => xs[a] - xs[b]); const n = at.length, f = at.map(i => by.get(gs[i])), m = new Int32Array(G);
+    for (let b = 0; b < B; b++) {
+      m.fill(0); for (let k = 0; k < G; k++) m[Math.floor(rnd() * G)]++;
+      let n1 = 0, s = 0, c = 0; // cases, their ranks added up, events so far
+      for (let i = 0; i < n;) { let j = i, all = 0, hit = 0; for (; j < n && xs[at[j]] === xs[at[i]]; j++) { all += m[f[j]]; if (ys[at[j]]) hit += m[f[j]]; } s += hit * (c + (all + 1) / 2); c += all; n1 += hit; i = j; }
+      if (n1 >= X.MIN_N && c - n1 >= X.MIN_N) d.push((s - n1 * (n1 + 1) / 2) / (n1 * (c - n1)));
+    }
     if (d.length < B / 2) return { auc: a0, p: NaN }; const lo = d.filter(a => a <= 0.5).length, hi = d.filter(a => a >= 0.5).length;
     return { auc: a0, p: Math.min(1, 2 * (Math.min(lo, hi) + 1) / (d.length + 1)), lo: quant(d, 0.05), hi: quant(d, 0.95) };
   };
@@ -146,6 +153,11 @@
       const S = X.rebounds(key, Ln.corr, X.REB[key]); return { at: S.map(z => z.i), y: S.map(z => (z.held ? 1 : 0)), pk: S.map(z => z.pk) };
     });
   };
+  // The median value of a variable where the answer was yes, and where it was no
+  X.medians = function (id, key, w) {
+    const S = X.sample(key, w), v = X.v(id, key), g = (y) => S.at.map((i, j) => (S.y[j] === y ? v[i] : NaN)).filter(fin), yes = g(1), no = g(0);
+    return { yes: quant(yes, 0.5), no: quant(no, 0.5), n1: yes.length, n0: no.length };
+  };
   X.when = function (key) {
     return memo('when:' + key, () => {
       const out = X.VARS.map(id => ({ id, now: X.v(id, key)[R.measures(key).e] }));
@@ -153,7 +165,7 @@
         const S = X.sample(key, w), ps = [];
         out.forEach((o) => {
           const v = X.v(o.id, key), xs = S.at.map(i => v[i]), T = w === 'top' || w === 'bear' ? X.shiftTest(xs, S.y) : w === 'low' ? X.fallTest(xs, S.y, S.pk) : X.permTest(xs, S.y);
-          const yes = xs.filter((x, j) => fin(x) && S.y[j]), no = xs.filter((x, j) => fin(x) && !S.y[j]); T.yes = quant(yes, 0.5); T.no = quant(no, 0.5); T.n1 = yes.length; T.n0 = no.length;
+          Object.assign(T, X.medians(o.id, key, w));
           if (!(T.n1 >= X.MIN_N && T.n0 >= X.MIN_N)) T.auc = T.p = NaN;
           // the same without the falls of 2000–02, which supply many of the false rallies
           if (w === 'low') { const k = xs.map((x, j) => j).filter(j => { const y = Core.year[S.pk[j]]; return y < 2000 || y > 2002; }); T.ex = X.auc(k.map(j => xs[j]), k.map(j => S.y[j])); }
@@ -298,7 +310,8 @@
   // fall within 12 months, the median return over them. p: by shifting the outcome, the chance that the odds below the
   // average rise with the count as steeply as they do. early: the same on the S&P 500 before 1990, years that had no part
   // in choosing the lights (two of them: there was no survey of banks yet). bears: the count at each bear market's peak,
-  // at the first close below the 200-day average after it, and at its low.
+  // at the first close below the 200-day average after it, and at its low. now, on: today's count and the lights one by
+  // one, −1 where a source is too old to say.
   X.LIGHTS = ['curveInv18', 'sloos20', 'sentDrop'];
   X.lightCount = (ids) => memo('lightCount:' + ids.join(), () => { const S = ids.map(id => R.state(id)); if (S.some(s => !s)) return null; const o = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (S.every(s => s[i] >= 0)) o[i] = S.reduce((a, s) => a + s[i], 0); return o; });
   X.lights = (key) => memo('lights:' + key, () => {
@@ -417,16 +430,51 @@
     }
     return { p, th };
   });
+  // the filter day by day: its call and the extreme it measures from
+  const filt = (key) => memo('filt:' + key, () => {
+    const m = R.measures(key), v = m.v, [u, d] = X.FILT[key], s = new Int8Array(Core.N).fill(-1), at = new Int32Array(Core.N).fill(-1); let q = 1, k = X.from(key);
+    for (let i = k; i <= m.e; i++) { if (q ? v[i] > v[k] : v[i] < v[k]) k = i; else if (q ? v[i] <= v[k] * (1 - d) : v[i] >= v[k] * (1 + u)) { q = 1 - q; k = i; } s[i] = q; at[i] = k; }
+    return { s, at };
+  });
   X.method = (key, id) => memo(`method:${key}:${id}`, () => {
     const o = new Int8Array(Core.N).fill(-1), m = R.measures(key), v = m.v, a = X.from(key), e = m.e;
     if (id === 'rule') { const ph = R.cycle(key).ph; for (let i = a; i <= e; i++) o[i] = ph[i] === 3 ? 0 : 1; }
-    if (id === 'filter') { const [u, d] = X.FILT[key]; let s = 1, k = a; for (let i = a; i <= e; i++) { if (s ? v[i] > v[k] : v[i] < v[k]) k = i; else if (s ? v[i] <= v[k] * (1 - d) : v[i] >= v[k] * (1 + u)) { s = 1 - s; k = i; } o[i] = s; } }
+    if (id === 'filter') o.set(filt(key).s);
     if (id === 'ma200') for (let i = a; i <= e; i++) if (fin(m.sma[i])) o[i] = v[i] >= m.sma[i] ? 1 : 0;
     if (id === 'cross') { const s5 = sma(key, 50); for (let i = a; i <= e; i++) if (fin(m.sma[i])) o[i] = s5[i] >= m.sma[i] ? 1 : 0; }
     if (id === 'mom') for (let i = a; i <= e; i++) if (fin(m.mom[i])) o[i] = m.mom[i] >= 0 ? 1 : 0;
     if (id === 'ms') { const p = X.ms(key).p; for (let i = a; i <= e; i++) if (fin(p[i])) o[i] = p[i] < 0.5 ? 1 : 0; }
     return o;
   });
+  // How far a method is from changing its call after session i (default: today). to: the new call; level: the next close it
+  // turns on (at or above it to bull; below it to bear, the two rules at it as well), dist: that level against the last
+  // close; due: it turns unless the index moves past the level; flat: the sessions until it turns if the index stays where
+  // it is (−1: not within FLAT). The Markov model reads whole weeks: weeks: calm weeks (the calm state's average) until it
+  // says bull; drop: the fall within one week that makes it say bear. near: a small step, or a few sessions, away.
+  X.FLAT = 60; X.NEAR = 0.03;
+  X.flip = function (key, id, i) {
+    const m = R.measures(key), v = m.v; if (i == null) i = m.e; const now = X.method(key, id)[i]; if (!(now >= 0)) return null;
+    const z = { id, now, to: 1 - now, level: NaN, dist: NaN, due: false, flat: -1, weeks: -1, drop: NaN, near: false }, p = v[i];
+    if (id === 'ms') {
+      const M = X.ms(key), th = M.th; if (!th || i !== m.e) return z;
+      const next = (a1, r) => { const f = (k) => Math.exp(-0.5 * ((r - th.mu[k]) / th.sg[k]) ** 2) / th.sg[k], q0 = ((1 - a1) * th.P[0][0] + a1 * th.P[1][0]) * f(0), q1 = ((1 - a1) * th.P[0][1] + a1 * th.P[1][1]) * f(1); return q1 / (q0 + q1 || 1e-300); };
+      if (now === 0) { let a1 = M.p[i]; for (let w = 1; w <= 26; w++) { a1 = next(a1, th.mu[0]); if (a1 < 0.5) { z.weeks = w; break; } } z.near = z.weeks === 1; }
+      else { for (let r = 0; r > -0.3; r -= 0.001) if (next(M.p[i], Math.log(1 + r)) >= 0.5) { z.drop = r; break; } z.near = z.drop > -X.NEAR; }
+      return z;
+    }
+    const sum = (n) => { let t = 0; for (let j = i - n + 1; j <= i; j++) t += v[j]; return t; }; // the last n closes
+    if (id === 'rule') { const C = R.cycle(key), P = v[C.PK[i]], lo = v[C.LO[i]], bear = R.LINES[key].bear; z.level = lo / P - 1 > -bear ? P * (1 - bear) : now ? lo : lo * 1.2; }
+    if (id === 'filter') { const [u, d] = X.FILT[key], k = filt(key).at[i]; z.level = v[k] * (now ? 1 - d : 1 + u); }
+    if (id === 'ma200') z.level = sum(199) / 199;
+    if (id === 'cross') z.level = (sum(199) / 200 - sum(49) / 50) / (1 / 50 - 1 / 200);
+    if (id === 'mom') z.level = v[i + 1 - 252];
+    z.dist = z.level / p - 1; z.due = now ? z.level > p : z.level <= p;
+    // the same close day after day: old closes leave the averages, and the close a year ago changes
+    const avg = (n, j) => (j >= n ? p : (sum(n - j) + j * p) / n), say = { ma200: (j) => p >= avg(200, j), cross: (j) => avg(50, j) >= avg(200, j), mom: (j) => p >= v[i + j - 252] }[id];
+    if (say) for (let j = 1; j <= X.FLAT; j++) if (say(j) !== (now === 1)) { z.flat = j; break; }
+    z.near = z.due || Math.abs(z.dist) <= X.NEAR || (z.flat > 0 && z.flat <= 10);
+    return z;
+  };
   X.votes = (key) => memo('votes:' + key, () => {
     const v = R.A[key].sig, e = R.measures(key).e, bs = X.bears(key), st = X.bearState(key);
     const list = X.METHODS.map(id => {
@@ -437,11 +485,13 @@
         if (o[b.pk] < 0) continue; kP++; if (o[b.pk] === 0) eP++; else for (let i = b.pk; i <= b.tr; i++) if (o[i] === 0) { P.push([i - b.pk, v[i] / v[b.pk] - 1]); break; }
         if (!b.ongoing) { kL++; if (o[b.tr] === 1) eL++; else for (let i = b.tr; i <= e; i++) if (o[i] === 1) { L.push([i - b.tr, v[i] / v[b.tr] - 1]); break; } }
       }
-      return { id, now: o[e], since, agree: ok / Math.max(1, n), sw10: sw / Math.max(1, n) * 2520, peak: { n: P.length, early: eP, of: kP, wait: quant(P.map(z => z[0]), 0.5), chg: quant(P.map(z => z[1]), 0.5) }, low: { n: L.length, early: eL, of: kL, wait: quant(L.map(z => z[0]), 0.5), chg: quant(L.map(z => z[1]), 0.5) } };
+      return { id, now: o[e], since, flip: X.flip(key, id), agree: ok / Math.max(1, n), sw10: sw / Math.max(1, n) * 2520, peak: { n: P.length, early: eP, of: kP, wait: quant(P.map(z => z[0]), 0.5), chg: quant(P.map(z => z[1]), 0.5) }, low: { n: L.length, early: eL, of: kL, wait: quant(L.map(z => z[0]), 0.5), chg: quant(L.map(z => z[1]), 0.5) } };
     });
     const m = R.measures(key), m1 = v[e] / v[e - 21] - 1, slow = m.mom[e] >= 0, fast = m1 >= 0;
-    return { list, bull: list.filter(z => z.now === 1).length, bear: list.filter(z => z.now === 0).length, p: X.ms(key).p[e], state: slow ? (fast ? 'bull' : 'correction') : (fast ? 'rebound' : 'bear'), m12: m.mom[e], m1 };
+    return { list, near: list.filter(z => z.flip && z.flip.near), bull: list.filter(z => z.now === 1).length, bear: list.filter(z => z.now === 0).length, p: X.ms(key).p[e], state: slow ? (fast ? 'bull' : 'correction') : (fast ? 'rebound' : 'bear'), m12: m.mom[e], m1 };
   });
+
+  X.majority = (key) => { const V = X.votes(key); return V.bull >= V.bear ? 1 : 0; };
 
   // ---------- which phase does today look like, and can one tell? ----------
   // The phases as known afterwards: each bull market (a bear's low to the next bear's peak) in thirds, each bear market

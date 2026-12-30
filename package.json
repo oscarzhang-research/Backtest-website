@@ -7,7 +7,8 @@
     "serve": "node scripts/serve.mjs 8080",
     "test": "node --test tests/*.test.js",
     "test:e2e": "node tests/e2e/smoke.mjs",
-    "test:rewind": "node scripts/rewind-tests.js"
+    "test:rewind": "node scripts/rewind-tests.js",
+    "test:forward": "node scripts/forward-tests.js"
   },
   "devDependencies": {
     "playwright": "1.56.1"
