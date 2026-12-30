@@ -282,8 +282,8 @@
       h('td', { style: { whiteSpace: 'normal', textAlign: 'left', color: 'var(--ink-2)', fontSize: '12.5px', minWidth: '220px' } }, r.d, ' ', r.src ? h('a', { href: r.src, target: '_blank', rel: 'noopener' }, t('source')) : null)))));
     snap.appendChild(h('div', { class: 'table-wrap' }, tbl));
     snap.appendChild(h('p', { class: 'note', style: { marginTop: '8px' } }, I18N.lang === 'zh'
-      ? '价格、CPI、国债收益率、全球芯片销售额和 CAPE 每天自动更新；远期市盈率和联邦基金利率是手工记录（日期见每行，过期的一行变灰）。不同机构的市盈率口径不可直接比较。更多读数见“牛熊”标签页。'
-      : 'Prices, CPI, Treasury yields, worldwide chip sales and CAPE update daily; forward P/Es and the Fed funds rate are kept by hand (dated on each row; out-of-date rows are greyed). P/Es from different providers are not directly comparable. More readings on the Bull/Bear tab.'));
+      ? '价格、CPI、联邦基金利率、国债收益率、全球芯片销售额和 CAPE 每天自动更新；远期市盈率是手工记录（日期见每行，过期的一行变灰）。不同机构的市盈率口径不可直接比较。更多读数见“牛熊”标签页。'
+      : 'Prices, CPI, the Fed funds range, Treasury yields, worldwide chip sales and CAPE update daily; forward P/Es are kept by hand (dated on each row; out-of-date rows are greyed). P/Es from different providers are not directly comparable. More readings on the Bull/Bear tab.'));
     // newest first; the older ones folded away
     const NEW = 9, item = ([d, txt]) => h('div', { class: 'tl-item' }, h('div', { class: 'tl-date' }, d), h('div', null, L(txt))), ev = FACTS.timeline.slice().reverse(), old = ev.slice(NEW);
     const tl = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.eventsTitle')), h('span', { class: 'sub' }, t('ov.eventsLede'))),
@@ -308,6 +308,13 @@
   };
 
 
+  // the three lights of the Bull/Bear tab (yield curve, bank lending, sentiment): how many are on, and what followed on the
+  // Nasdaq-100 below its 200-day average with as many on
+  function lamps(zh) {
+    const X = root.Regime.rel, T = X && X.lights('NDX'); if (!T) return null; const r = T.below[T.now];
+    return h('p', { class: 'small', style: { marginTop: '10px' } }, zh ? `判断“跌破 200 日线之后还会不会再大跌”，最有用的三盏灯（收益率曲线倒挂过、银行收紧放贷、消费者信心大降）今天亮 ${T.now} 盏。纳指100 在 200 日线下方、亮 ${T.now} 盏的 ${r.n} 个月末里，之后一年再跌 20% 的有 ${r.hit} 个；三盏全亮时是 ${T.below[3].hit}/${T.below[3].n}。 ` : `Three lights say most about whether a fall below the 200-day average goes much further (a yield curve inverted of late, banks tightening lending, consumer sentiment well down): ${T.now} on today. Of ${r.n} month ends with the Nasdaq-100 below its average and ${T.now} on, ${r.hit} were followed by a further 20% fall within a year; with all three on, ${T.below[3].hit} of ${T.below[3].n}. `,
+      h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); App.show('regime'); root.RegimeKit.openAt('links', 'rg-lights'); } }, zh ? '看依据 →' : 'See the evidence →'));
+  }
   // where the three indices stand in the bull/bear cycle, by the Bull/Bear tab's definitions (null without its modules)
   function regimeNow() {
     const R = root.Regime, K = root.RegimeKit; if (!R || !R.ready || !K) return null;
@@ -316,6 +323,7 @@
     return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.nowTitle')), h('span', { class: 'sub' }, t('ov.nowSub', { d: Core.asOf })), h('span', { class: 'spacer' }), h('button', { class: 'btn small', type: 'button', onclick: () => App.show('regime') }, zh ? '打开牛熊仪表盘 →' : 'Open the Bull/Bear tab →')),
       h('div', { class: 'ov-now' }, rows.map(([k, P, x]) => h('div', { class: 'ov-ix' }, h('div', { class: 'ov-ix-h' }, h('b', null, K.nm(k)), h('span', { class: 'rg-phase p-' + P.phase }, L(K.PHASE[P.phase]))),
         h('div', { class: 'ov-ix-n' }, cell(zh ? '距本轮高点' : 'From the cycle’s high', P.dd), cell(zh ? '本轮最深' : 'Deepest', P.mdd), cell(zh ? '从低点反弹' : 'Off the low', P.reb, P.phase === 'newbull' && P.top - P.reb > 0.005 ? (zh ? `最高到过 ${U.pct(P.top, 1, true)}` : `had been up ${U.pct(P.top, 1, true)}`) : null), cell(zh ? '对 200 日线' : 'Against the 200-day', x.v[x.e] / x.sma[x.e] - 1))))),
+      lamps(zh),
       h('p', { class: 'note' }, zh ? '阶段按固定规则划分，不是预测：标普和纳指从高点跌 10% 为回调、20% 为熊市，费半为 15% 和 30%。历史上类似时刻之后怎样、哪些证据支持或反对“低点已过”，见“牛熊”页。' : 'Phases follow fixed rules and are not forecasts: 10% off the high is a correction and 20% a bear market for the S&P 500 and the Nasdaq-100, 15% and 30% for semiconductors. What followed at similar moments, and the evidence for and against the low being in, are on the Bull/Bear tab.'));
   }
 
@@ -332,7 +340,7 @@
       rows.push({ k: name, v: lv.toLocaleString('en-US', { maximumFractionDigits: lv > 1000 ? 2 : 2, minimumFractionDigits: 2 }),
         d: zhL ? `${Core.iso(x.e)} 收盘；距 ${Core.iso(hi)} 历史高点 ${pctS(x.ddAll[x.e])}；年内 ${pctS(ytd(x.v, x.e), true)}` : `${Core.iso(x.e)} close; ${pctS(x.ddAll[x.e])} from the ${Core.iso(hi)} high; ${pctS(ytd(x.v, x.e), true)} this year`, src });
     };
-    const man = (id, name) => { const m = R.man(id); if (!m) return; const age = R.ageDays(m.date); rows.push({ k: name, v: I18N.L(typeof m.value === 'object' ? m.value : { zh: m.value, en: m.value }), d: (zhL ? '手工记录，' : 'By hand, ') + m.date + (m.src ? (zhL ? '；' : '; ') + I18N.L(typeof m.src.name === 'object' ? m.src.name : { zh: m.src.name, en: m.src.name }) : '') + (m.check === 'single' ? (zhL ? '（单一来源）' : ' (one report)') : ''), src: m.src && m.src.url, stale: isFinite(age) && age > (m.stale || 45) }); };
+    const man = (id, name) => { const m = R.man(id); if (!m) return; const age = R.ageDays(m.date); rows.push({ k: name, v: I18N.L(typeof m.value === 'object' ? m.value : { zh: m.value, en: m.value }), d: (m.check === 'auto' ? '' : zhL ? '手工记录，' : 'By hand, ') + m.date + (m.src ? (zhL ? '；' : '; ') + I18N.L(typeof m.src.name === 'object' ? m.src.name : { zh: m.src.name, en: m.src.name }) : '') + (m.check === 'single' ? (zhL ? '（单一来源）' : ' (one report)') : ''), src: m.src && m.src.url, stale: isFinite(age) && age > (m.stale || 45) }); };
     idxRow('SPX', zhL ? '标普500' : 'S&P 500', 'https://finance.yahoo.com/quote/%5EGSPC');
     idxRow('NDX', zhL ? '纳斯达克100' : 'Nasdaq-100', 'https://finance.yahoo.com/quote/%5ENDX');
     idxRow('SOX', zhL ? '费城半导体指数' : 'PHLX Semiconductor (SOX)', 'https://finance.yahoo.com/quote/%5ESOX');

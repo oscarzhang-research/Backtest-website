@@ -87,12 +87,21 @@
     shiller: ['Shiller: online data (CAPE)', 'https://shillerdata.com/'],
     wsts: ['WSTS: historical billings report', 'https://www.wsts.org/67/Historical-Billings-Report'],
     claims: ['U.S. Department of Labor: weekly claims', 'https://oui.doleta.gov/unemploy/claims.asp'],
+    cgp: ['Chava, Gallmeyer & Park (2015), Journal of Monetary Economics', 'https://econpapers.repec.org/RePEc:eee:moneco:v:74:y:2015:i:c:p:117-132'],
+    sloos: ['Federal Reserve: Senior Loan Officer Opinion Survey', 'https://www.federalreserve.gov/data/sloos.htm'],
+    cp: ['FRED: corporate profits after tax (BEA)', 'https://fred.stlouisfed.org/series/CP'],
+    umich: ['FRED: consumer sentiment (University of Michigan)', 'https://fred.stlouisfed.org/series/UMCSENT'],
     schaeffer: ["Schaeffer's (2016): VIX/VXV above 1", 'https://www.schaeffersresearch.com/content/analysis/2016/01/07/is-it-time-to-hit-the-bunkers'],
   };
   const lastOf = (K, i) => { i = i == null ? last() : i; return { v: K.v[i], k: K.mk ? K.mk[i] : K.d[i] }; };
   const ratioPts = (r) => { const pts = []; if (r) for (let i = r.s; i <= r.e; i++) if (fin(r.v[i])) pts.push([ts(i), r.v[i]]); return pts; };
   const dailyPts = (arr, s, e, f) => { const pts = []; for (let i = s; i <= e; i++) { const y = f ? f(i) : arr[i]; if (fin(y)) pts.push([ts(i), y]); } return pts; };
   const monthPts = (M) => { const pts = []; if (M) M.v.forEach((y, j) => { if (fin(y)) pts.push([mts(M.k0 + j), y]); }); return pts; };
+
+  const quarterPts = (Q) => { const pts = []; if (Q) Q.v.forEach((y, j) => { if (fin(y)) pts.push([mts(Q.k0 + 3 * j), y]); }); return pts; };
+  const quarterOf = (k) => (k >= 0 ? `${Math.floor(k / 12)} Q${Math.floor(k % 12 / 3) + 1}` : '—');
+  // with the index below its 200-day average: how often a deep fall followed within a year with a sign on against off
+  const below = (id) => ['SPX', 'NDX', 'SOX'].map(k => { const c = R.A[k] ? R.rel.pair(k, id, 252).cells : null; return c && c[0].n && c[1].n ? `${nm(k)} ${pct(c[0].deep, 0)}${zh() ? ' 对 ' : ' against '}${pct(c[1].deep, 0)}` : null; }).filter(Boolean).join(zh() ? '、' : ', ');
 
   const IND = [
     // ---- A: recession ----
@@ -117,9 +126,21 @@
     { id: 'claims', layer: 'A', name: { zh: '初请失业金同比 ≥ 15%', en: 'Initial claims up 15% or more from a year earlier' },
       now: () => { const c = R.claims(); if (!c) return null; const i = last(), x = c.K.v[i], d = c.K.d[i]; return { text: (zh() ? '4 周均值同比 ' : '4-week average vs a year earlier ') + pct(x, 1, true), date: d >= 0 ? dayIso(d) : '—' }; },
       series: () => { const c = R.claims(); return c && { pts: c.yoy.map(z => [z[0] * 864e5, z[1]]), unit: 'pct', thr: [0.15], name: zh() ? '初请 4 周均值同比' : 'Claims, 4-week average, y/y' }; },
-      what: { zh: '劳工部按州公布的每周初请失业金人数（未季调）加总成全国数，取 4 周均值与一年前同期相比（同比消除了季节性）。州级明细比全国数晚约一周，按周末后 12 天可知处理。', en: 'Weekly initial jobless claims by state (not seasonally adjusted) from the Labor Department, summed for the country; the 4-week average against a year earlier (the comparison removes the season). The state detail comes about a week after the national figure: known 12 days after the week ends.' },
+      what: { zh: '劳工部每周公布的全国初请失业金人数（未季调，经 FRED，1967 年起），取 4 周均值与一年前同期相比（同比消除了季节性）。每周四公布上一周的数字，按周末后 5 天可知处理。', en: 'The Labor Department’s weekly count of initial jobless claims (national, not seasonally adjusted, via FRED, from 1967); the 4-week average against a year earlier (the comparison removes the season). Published on Thursday for the week before: known 5 days after the week ends.' },
       whyFn: () => { const P = passes('claims'); return { zh: `就业转差最快的信号。它也常在恐慌后期飙升，所以亮灯之后的平均回报未必差；之后 12 个月内大跌的比例更高（亮灯对未亮：${duo('claims', (c) => pct(c.deep, 0))}），${P.zh}。`, en: `The fastest sign of a weakening job market. It also spikes late in a panic, so returns after it are not always poor on average; deep falls within 12 months were more common (on against off: ${duo('claims', (c) => pct(c.deep, 0))}), ${P.en}.` }; },
       refs: ['claims'] },
+    { id: 'profNeg', layer: 'A', name: { zh: '企业利润低于一年前', en: 'Corporate profits below a year earlier' },
+      now: () => { const c = R.profits(); if (!c) return null; const x = lastOf(c.K); return { text: (zh() ? '税后企业利润同比 ' : 'Corporate profits after tax, y/y ') + pct(x.v, 1, true), date: quarterOf(x.k) }; },
+      series: () => { const c = R.profits(); return c && { pts: quarterPts(c.Q), unit: 'pct', thr: [0], name: zh() ? '企业利润同比' : 'Corporate profits, y/y' }; },
+      what: { zh: '国民账户里的税后企业利润（季度），与一年前相比。随 GDP 的后续估算公布：季度结束后约 60 天、四季度约 90 天可知。', en: 'Corporate profits after tax in the national accounts (quarterly), against a year earlier. Published with later estimates of GDP: known about 60 days after the quarter, 90 for the fourth.' },
+      whyFn: () => { const P = passes('profNeg'); return { zh: `盈利下滑是下跌变深的常见原因。之后 12 个月内大跌的比例，亮灯对未亮：${duo('profNeg', (c) => pct(c.deep, 0))}；${P.zh}。和趋势合起来区别更大：指数在 200 日线下方时，${below('profNeg')}。`, en: `Falling earnings are a common reason for a fall to deepen. A deep fall within 12 months, on against off: ${duo('profNeg', (c) => pct(c.deep, 0))}; ${P.en}. With the trend the gap widens: below the 200-day average, ${below('profNeg')}.` }; },
+      caveat: { zh: '会修订，历史统计会比当时能看到的好看一些；公布也晚。', en: 'Revised, so the record flatters what could be seen at the time; and published late.' }, refs: ['cp'] },
+    { id: 'sentDrop', layer: 'A', name: { zh: '消费者信心一年降 10 点以上', en: 'Consumer sentiment down 10 points or more in a year' },
+      now: () => { const c = R.sentiment(); if (!c) return null; const x = lastOf(c.K); return { text: (zh() ? '密歇根信心指数 ' : 'Michigan index ') + U.num(c.KL.v[last()], 1) + SEP() + (zh() ? '12 个月变化 ' : '12-month change ') + pp(x.v, 1), date: R.mkIso(x.k) }; },
+      series: () => { const c = R.sentiment(); return c && { pts: monthPts(c.D), unit: 'num', thr: [-R.SENT_DROP], name: zh() ? '消费者信心 12 个月变化（点）' : 'Sentiment, 12-month change (points)' }; },
+      what: { zh: '密歇根大学消费者信心指数与一年前之差（点）。终值在月底公布；FRED 应来源要求晚一个月提供，所以这里的最新月份会迟一些。', en: 'The University of Michigan’s sentiment index against a year earlier, in points. The final reading comes at the month’s end; FRED carries it a month late at the source’s request, so the newest month here lags.' },
+      whyFn: () => { const P = passes('sentDrop'); return { zh: `看的是变化，不是高低：信心本身的水平没有预测作用。之后 12 个月内大跌的比例，亮灯对未亮：${duo('sentDrop', (c) => pct(c.deep, 0))}；${P.zh}。它和收益率曲线说的不是一件事：2022 年它全年亮着，曲线到四季度才倒挂。`, en: `The change is what counts: the level of sentiment forecasts nothing here. A deep fall within 12 months, on against off: ${duo('sentDrop', (c) => pct(c.deep, 0))}; ${P.en}. It does not repeat the yield curve: in 2022 it was on all year, while the curve inverted only in the fourth quarter.` }; },
+      refs: ['umich'] },
     // ---- B: credit and financial conditions ----
     { id: 'credit', layer: 'B', name: { zh: '信用利差 3 个月走阔 ≥ 0.75 个百分点', en: 'Credit spread up 0.75 pp or more in 3 months' },
       now: () => { const c = R.credit(); if (!c) return null; const i = last(); return { text: (zh() ? 'GZ 利差 3 个月变化 ' : 'GZ spread, 3-month change ') + pp(c.K.v[i]) + SEP() + 'EBP ' + pp(c.KE.v[i]) + (fin(c.KP.v[i]) ? SEP() + (zh() ? '模型衰退概率 ' : 'model recession probability ') + pct(c.KP.v[i], 0) : ''), date: R.mkIso(c.K.mk[i]) }; },
@@ -132,7 +153,13 @@
       series: () => { const W = R.w.NFCI; return W && { pts: W.pts.map(p => [p[0] * 864e5, p[1]]), unit: 'num', thr: [0], name: 'NFCI' }; },
       what: { zh: '芝加哥联储全国金融条件指数（周度，高于 0 表示比历史平均偏紧）。', en: 'The Chicago Fed National Financial Conditions Index (weekly; above 0 means tighter than average).' },
       whyFn: () => { const P = passes('nfci'); return { zh: `把利率、信用、杠杆和风险偏好合成一个读数。偏紧之后 12 个月内大跌的比例更高（亮灯对未亮：${duo('nfci', (c) => pct(c.deep, 0))}），${P.zh}。`, en: `Rates, credit, leverage and risk appetite in one reading. Deep falls within 12 months were more common after it was tight (on against off: ${duo('nfci', (c) => pct(c.deep, 0))}), ${P.en}.` }; },
-      caveat: { zh: '历史会被修订；本站能自动下载的 CSV 停在 2026 年 4 月，之后用手工核对的最新一周补上（在观察清单里，三周内有效），过期就按“无数据”处理。', en: 'The history is revised; the CSV this site can download stops in April 2026. The newest week is then kept by hand (in the watchlist, good for three weeks); once out of date it counts as “no data”.' }, refs: ['nfci'] },
+      caveat: { zh: '整段历史每周都会重新估计。芝加哥联储自己的文件停在 2026 年 4 月，现在取自 FRED；万一断更，用手工核对的最新一周补三周，之后按“无数据”处理。', en: 'The whole history is re-estimated every week. The Chicago Fed’s own file stopped in April 2026, so the data now come from FRED; should that stop, a reading checked by hand stands in for three weeks, and then it counts as “no data”.' }, refs: ['nfci'] },
+    { id: 'sloos20', layer: 'B', name: { zh: '银行收紧放贷（净 ≥ 20%）', en: 'Banks tightening lending (net 20% or more)' },
+      now: () => { const c = R.lending(); if (!c) return null; const x = lastOf(c.K); return { text: (zh() ? '收紧的银行比放松的多 ' : 'Banks tightening less those easing: ') + pp(x.v, 1) + '%', date: quarterOf(x.k) }; },
+      series: () => { const c = R.lending(); return c && { pts: quarterPts(c.Q), unit: 'num', thr: [R.SLOOS_TIGHT], name: zh() ? '净收紧比例（%）' : 'Net share tightening (%)' }; },
+      what: { zh: '美联储每季度调查约 80 家银行：对大中型企业贷款收紧标准的银行比例，减去放松的比例（1990 年起）。二、五、八、十一月上旬公布，按季度开始后 45 天可知处理。', en: 'Each quarter the Fed asks about 80 banks: the share tightening standards on loans to large and middle-market firms, less the share easing them (from 1990). Published early in February, May, August and November; counted as known 45 days into the quarter.' },
+      whyFn: () => { const P = passes('sloos20'); return { zh: `银行先于市场看到借款人的困难。之后 12 个月内大跌的比例，亮灯对未亮：${duo('sloos20', (c) => pct(c.deep, 0))}；${P.zh}。指数在 200 日线下方时区别最大：${below('sloos20')}。学术研究也发现，收紧之后约一年的股票回报偏低，样本内外都成立。`, en: `Banks see borrowers’ trouble before markets do. A deep fall within 12 months, on against off: ${duo('sloos20', (c) => pct(c.deep, 0))}; ${P.en}. The gap is widest below the 200-day average: ${below('sloos20')}. Research finds the same: returns over about a year after a tightening are lower, in and out of sample.` }; },
+      caveat: { zh: '每季度才一次，而且只有 1990 年以来的数据，长熊市只有两三次。', en: 'Only once a quarter, and only since 1990, which holds two or three long bear markets.' }, refs: ['cgp', 'sloos'] },
     { id: 'hygWeak', layer: 'B', name: { zh: '高收益债相对国债 3 个月跑输 ≥ 5%', en: 'High-yield bonds 5% behind Treasuries over 3 months' },
       now: () => { const r = R.ratioChange('HYG', 'IEF', 63); if (!r) return null; return { text: 'HYG/IEF ' + pct(r.v[r.e], 1, true), date: iso(r.e) }; },
       series: () => { const r = R.ratioChange('HYG', 'IEF', 63); return r && { pts: ratioPts(r), unit: 'pct', thr: [-0.05], name: zh() ? 'HYG 相对 IEF 的 3 个月表现' : 'HYG vs IEF, 3 months' }; },
@@ -212,7 +239,7 @@
     d.whyFn = () => { const a = pp(R.trendCost('NDX', '2010-01-04') * 100, 1), c = pp(R.trendCost('SOX', '2010-01-04') * 100, 1); return { zh: `趋势规则是结构性熊市的保险：它躲开了 2000–02 和 2008 年的大部分跌幅，但 2010 年以来在 V 形下跌里反复低位离场，代价是每年几个百分点（10 月均线相对持有：纳指 ${a}、费半 ${c}）。单看它没有多少预测力；和收益率曲线合起来才有，见“变量关系”。`, en: `Trend rules are insurance against structural bears: they missed most of 2000–02 and 2008, but since 2010 they kept selling low in V-shaped falls, at a cost of a few points a year (10-month average against holding: ${a} on the Nasdaq-100, ${c} on semiconductors). On its own it forecasts little; together with the yield curve it does: see “How they relate”.` }; };
   }
   const LAYERS = [
-    ['A', { zh: 'A 衰退', en: 'A Recession' }, { zh: '决定熊市的深度和时长。', en: 'Decides how deep and how long a bear market is.' }],
+    ['A', { zh: 'A 衰退、盈利与信心', en: 'A Recession, profits and confidence' }, { zh: '决定熊市的深度和时长。', en: 'Decides how deep and how long a bear market is.' }],
     ['B', { zh: 'B 信用与金融条件', en: 'B Credit and financial conditions' }, { zh: '估值下跌变成结构性熊市的传导环节。', en: 'How a valuation fall becomes a structural bear.' }],
     ['C', { zh: 'C 政策与利率（背景）', en: 'C Policy and rates (context)' }, { zh: '解释估值压缩，不作为离场信号。', en: 'Explains de-ratings; not an exit signal.' }],
     ['D', { zh: 'D 估值', en: 'D Valuation' }, { zh: '和之后十年的回报关系明显，和时点、熊市的深度关系弱。', en: 'Clearly linked to the next ten years’ return, only weakly to timing or to how deep a bear goes.' }],
@@ -433,6 +460,9 @@
     grp(zh() ? '宏观与行业' : 'Economy and industry');
     const inv = X.v('curve18')[i], pc = ['SPX', 'NDX', 'SOX'].filter(k => R.A[k]).map(k => [k, X.pair(k, 'curveInv18', 252).cells[0]]);
     if (fin(inv)) row(zh() ? '收益率曲线（10年−3个月）倒挂' : 'The yield curve (10y − 3m) inverts', pp(R.curve().K.v[i]), zh() ? `18 个月内最低 ${pp(inv)}` : `18-month low ${pp(inv)}`, inv < 0 ? 1 : 0, zh() ? `和趋势合起来是最有用的一对：倒挂后 18 个月内、指数又在 200 日线下方时，之后一年再大跌的比例是 ${pc.map(([k, c]) => `${nm(k)} ${pct(c.deep, 0)}`).join('、')}。` : `Together with the trend the most telling pair: within 18 months of an inversion and below the 200-day average, a deep fall followed within a year ${pc.map(([k, c]) => `${pct(c.deep, 0)} (${nm(k)})`).join(', ')} of the time.`);
+    const TL = ['SPX', 'NDX', 'SOX'].filter(k => R.A[k]).map(k => [k, X.lights(k)]).filter(z => z[1]), ld = R.lending(), se = R.sentiment();
+    if (TL.length && ld && se) row(zh() ? '三盏灯亮起：收益率曲线、银行放贷、消费者信心' : 'The three lights: yield curve, bank lending, consumer sentiment', `${TL[0][1].now}/3`, zh() ? `银行净收紧 ${pp(ld.K.v[i], 1)}%（到 20% 亮）；信心一年 ${pp(se.K.v[i], 1)}（到 −10 亮）` : `banks ${pp(ld.K.v[i], 1)}% (on at 20%); sentiment ${pp(se.K.v[i], 1)} in a year (on at −10)`, TL[0][1].now > 0 ? 1 : 0,
+      zh() ? `指数在 200 日线下方时，亮 0、1、2、3 盏之后一年再大跌的比例：${TL.map(([k, z]) => `${nm(k)} ${z.below.map(r => pct(r.share, 0)).join('、')}`).join('；')}。` : `Below the 200-day average, a deep fall followed within a year with 0, 1, 2 and 3 on: ${TL.map(([k, z]) => `${nm(k)} ${z.below.map(r => pct(r.share, 0)).join(', ')}`).join('; ')}.`);
     row(zh() ? '衰退与信用警报亮到 2 项' : 'Two recession or credit alerts on', `${al.lit}/${al.known}`, al.lit >= 2 ? '—' : (zh() ? `还差 ${2 - al.lit} 项` : `${2 - al.lit} more`), al.known >= 4 ? (al.lit >= 2 ? 1 : 0) : -1,
       zh() ? '杠杆上限降到 2 倍。亮到 3 项是衰退与信用型熊市（T3）的确认条件，刻度盘转到国库券。' : 'Leverage capped at 2×. Three confirm a recession-and-credit bear market (T3), and the dial moves to T-bills.');
     const s = R.semiLatest(), g = R.semiFalls(), q = g && g.negNoRec;
@@ -457,7 +487,7 @@
     const ind = (id) => { const d = IND.find(z => z.id === id); let now = null; try { now = d.now(); } catch (e) { now = null; } return Object.assign(item(id, L(d.name), now ? now.text : ''), { link: true }); };
     const manual = (id, name, test, txt) => { const m = R.man(id); if (!m || !fin(m.x)) return { id, name: L(name), st: -1, now: zh() ? '没有读数' : 'no reading', c: null, say: 'na' }; const old = R.ageDays(m.date) > (m.stale || 60); return { id, name: L(name), st: old ? -1 : test(m.x) ? 1 : 0, now: L(m.value) + (zh() ? `（${m.date}${old ? '，已过期' : ''}）` : ` (${m.date}${old ? ', out of date' : ''})`), c: null, say: 'na' }; };
     const vol = (key) => { const x = R.measures(key), p = x ? volPctl(key, x.vol[x.e]) : NaN, c = pct(R.volCut(key), 0); return item('vol' + key, zh() ? `${nm(key)} 20 日波动 ≥ ${c}（2010 年以来最高的一成）` : `${nm(key)} 20-day volatility at ${c} or more (the top tenth since 2010)`, x ? pct(x.vol[x.e], 0) + (fin(p) ? (zh() ? `，2010 年以来百分位 ${Math.round(p * 100)}` : `, percentile ${Math.round(p * 100)} since 2010`) : '') : ''); };
-    const TOP = ['curveInv18', 'cape30', 'soxMom80', 'soxRel50', 'semiHot', 'hygWeak', 'hike', 'realRise', 'rspWeak', 'qqewWeak'].map(ind).concat([manual('bofaBB', { zh: '美银牛熊指标 ≥ 8（卖出区）', en: 'BofA Bull & Bear indicator at 8 or more (sell zone)' }, (x) => x >= 8)]);
+    const TOP = ['curveInv18', 'sloos20', 'cape30', 'soxMom80', 'soxRel50', 'semiHot', 'hygWeak', 'hike', 'realRise', 'rspWeak', 'qqewWeak'].map(ind).concat([manual('bofaBB', { zh: '美银牛熊指标 ≥ 8（卖出区）', en: 'BofA Bull & Bear indicator at 8 or more (sell zone)' }, (x) => x >= 8)]);
     const BOT = [ind('vix30'), ind('vixInv'), vol('NDX'), vol('SOX'), manual('aaiiBears', { zh: 'AAII 看空比例 ≥ 50%（散户极度悲观）', en: 'AAII bears at 50% or more (extreme pessimism)' }, (x) => x >= 0.5)];
     const ord = { yes: 0, hint: 1, no: 2, rev: 3, few: 4, na: 5 };
     const tab = (arr) => h('div', { class: 'table-wrap' }, h('table', { class: 'data rg-signs' }, h('thead', null, h('tr', null, ...[zh() ? '迹象' : 'Sign', zh() ? '历史怎么说' : 'What the record says', zh() ? '状态' : 'State', zh() ? '读数' : 'Reading', zh() ? `12 个月内跌超 ${pct(ddX, 0)}：亮 / 未亮` : `A ${pct(ddX, 0)} fall within 12 months: on / off`, zh() ? '其后一年几何平均：亮 / 未亮' : 'Next year, geo mean: on / off', zh() ? '碰巧的概率' : 'Chance of luck', zh() ? '亮过几段' : 'Stretches on'].map(t0 => h('th', null, t0)))),
@@ -490,7 +520,7 @@ noteP({ zh: L(SAY_NOTE()) + '比例和回报按交易日统计，检验用月末
       h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', { class: 'data' },
         h('thead', null, h('tr', null, h('th', null, zh() ? '亮灯项数（四项以上有数据的日子）' : 'Alerts on (days with four or more known)'), h('th', null, zh() ? '天数占比' : 'Share of days'), h('th', null, zh() ? '标普其后 12 个月几何平均' : 'S&P 500, next 12 months, geo mean'), h('th', null, zh() ? '回撤 ≥ 20% 概率' : 'Chance of a 20% fall'), h('th', null, zh() ? '纳指其后 12 个月几何平均' : 'Nasdaq-100, next 12 months'), h('th', null, zh() ? '回撤 ≥ 20% 概率' : 'Chance of a 20% fall'))),
         h('tbody', null, tab.map(r => h('tr', null, h('td', null, r.n === 3 ? '≥ 3' : String(r.n)), h('td', null, pct(r.c && r.c.share, 0)), h('td', { class: U.signCls(r.c && r.c.on.geo) }, r.c && r.c.on.n ? pct(r.c.on.geo, 1) + ` [${pct(r.c.on.lo, 0)}, ${pct(r.c.on.hi, 0)}]` : '—'), h('td', null, r.c && r.c.on.n ? pct(r.c.on.deep, 0) : '—'), h('td', { class: U.signCls(r.c2 && r.c2.on.geo) }, r.c2 && r.c2.on.n ? pct(r.c2.on.geo, 1) : '—'), h('td', null, r.c2 && r.c2.on.n ? pct(r.c2.on.deep, 0) : '—')))))),
-      noteP({ zh: '前三项是研究报告里 T3 的确认条件。月度和周度数据按发布时滞处理（失业率次月 8 日、信用利差次月 10 日、NFCI 5 天后、初请 12 天后才算已知）；数据源停更超过约两个月（周度三周）的项按“无数据”计。信用利差、失业率和 NFCI 用的是修订后的历史，表中的历史统计会比实时使用时好看一些。', en: 'The first three are the reports’ confirmations of T3. Monthly and weekly data count as known only after publication (unemployment on the 8th of the next month, credit spreads on the 10th, the NFCI five days on, claims twelve); a source more than about two months (weekly: three weeks) out of date counts as no data. Credit spreads, unemployment and the NFCI use revised history, so the table flatters what they would have shown at the time.' })));
+      noteP({ zh: '前三项是研究报告里 T3 的确认条件。月度和周度数据按发布时滞处理（失业率次月 8 日、信用利差次月 10 日、NFCI 和初请 5 天后才算已知）；数据源停更超过约两个月（周度三周）的项按“无数据”计。信用利差、失业率和 NFCI 用的是修订后的历史，表中的历史统计会比实时使用时好看一些。', en: 'The first three are the reports’ confirmations of T3. Monthly and weekly data count as known only after publication (unemployment on the 8th of the next month, credit spreads on the 10th, the NFCI and claims five days on); a source more than about two months (weekly: three weeks) out of date counts as no data. Credit spreads, unemployment and the NFCI use revised history, so the table flatters what they would have shown at the time.' })));
   }
 
   // ---------- 3. leverage dial (summary) ----------
@@ -732,15 +762,16 @@ noteP({ zh: L(SAY_NOTE()) + '比例和回报按交易日统计，检验用月末
 
   // ---------- 9. watchlist ----------
   function watchSection(host) {
-    const items = (R.MAN && R.MAN.items) || [];
-    const groups = { policy: { zh: '政策', en: 'Policy' }, valuation: { zh: '估值', en: 'Valuation' }, sentiment: { zh: '情绪', en: 'Sentiment' }, credit: { zh: '信用与就业', en: 'Credit and jobs' }, semis: { zh: '半导体与 AI 资本开支', en: 'Semiconductors and AI capex' } }, CHECK = { source: { zh: '核对过原文', en: 'Read at the source' }, cross: { zh: '多处来源一致', en: 'Several reports agree' }, single: { zh: '单一来源', en: 'One report' } };
+    // the hand-kept stand-ins for the NFCI and claims show only when they are in use
+    const used = (id) => { const c = id === 'nfci' ? R.nfci() : id === 'claims' ? R.claims() : null; return !!c && c.K.hand >= 0; }, items = ((R.MAN && R.MAN.items) || []).filter(x => !x.standin || used(x.id)).map(x => R.man(x.id) || x);
+    const groups = { policy: { zh: '政策', en: 'Policy' }, valuation: { zh: '估值', en: 'Valuation' }, sentiment: { zh: '情绪', en: 'Sentiment' }, credit: { zh: '信用与就业', en: 'Credit and jobs' }, semis: { zh: '半导体与 AI 资本开支', en: 'Semiconductors and AI capex' } }, CHECK = { auto: { zh: '自动更新', en: 'Automatic' }, source: { zh: '核对过原文', en: 'Read at the source' }, cross: { zh: '多处来源一致', en: 'Several reports agree' }, single: { zh: '单一来源', en: 'One report' } };
     const rows = []; for (const g of ['policy', 'credit', 'valuation', 'sentiment', 'semis']) {
       const own = items.filter(x => x.group === g); if (!own.length) continue; rows.push(h('tr', { class: 'grp' }, h('td', { colspan: 5 }, L(groups[g]))));
       for (const x of own) { const age = R.ageDays(x.date), stale = fin(age) && age > (x.stale || 45); rows.push(h('tr', { class: stale ? 'rg-stale' : '' },
         h('td', { style: { whiteSpace: 'normal', minWidth: '230px' } }, h('b', null, L(x.name)), x.note ? h('div', { class: 'small ink2' }, L(x.note)) : null), h('td', { style: { whiteSpace: 'normal', minWidth: '130px' } }, h('b', null, L(x.value))),
         h('td', { class: 'small' }, x.date + (stale ? (zh() ? '（已过期）' : ' (out of date)') : '')), h('td', { class: 'small', style: { whiteSpace: 'normal', minWidth: '120px' } }, x.src && x.src.url ? h('a', { href: x.src.url, target: '_blank', rel: 'noopener' }, L(x.src.name)) : L(x.src && x.src.name)), h('td', { class: 'small' }, L(CHECK[x.check] || CHECK.single)))); }
     }
-    host.appendChild(card('rg-watch', { zh: '观察清单（手工记录）', en: 'Watchlist (kept by hand)' }, { zh: '没有免费自动数据源的项目；除 NFCI 和初请在断更时补位外，只作背景，不进入警报和统计', en: 'Items without a free automatic source; apart from the NFCI and jobless claims standing in when theirs stops, context only' },
+    host.appendChild(card('rg-watch', { zh: '观察清单（手工记录）', en: 'Watchlist (kept by hand)' }, { zh: '没有免费自动数据源的项目（联邦基金区间除外）；只作背景，不进入警报和统计', en: 'Items without a free automatic source (the Fed’s range aside); context only, not used in alerts or statistics' },
       h('div', { class: 'table-wrap' }, h('table', { class: 'data rg-watch' }, h('thead', null, h('tr', null, ...[zh() ? '项目与说明' : 'Item and note', zh() ? '读数' : 'Reading', zh() ? '日期' : 'Date', zh() ? '来源' : 'Source', zh() ? '核实' : 'Checked'].map(t0 => h('th', null, t0)))), h('tbody', null, rows))),
       noteP({ zh: `清单更新于 ${(R.MAN && R.MAN.updated) || '—'}。“核实”一栏：核对过原文、多处来源一致（没有打开原文）、或只有单一来源。过了有效期的项目变灰，不再使用。NFCI 和初请失业金在自动数据断更时，会用这里的读数补上警报。`, en: `List updated ${(R.MAN && R.MAN.updated) || '—'}. The “Checked” column says whether a figure was read at the source, several reports agree (without opening the original), or there is one report. Items past their shelf life are greyed and no longer used. The NFCI and jobless claims stand in for the alerts when their automatic data stop.` })));
   }
@@ -754,6 +785,7 @@ noteP({ zh: L(SAY_NOTE()) + '比例和回报按交易日统计，检验用月末
     ['Kole & van Dijk (2017), Journal of Applied Econometrics', 'https://pure.eur.nl/en/publications/how-to-identify-and-forecast-bull-and-bear-markets/', { zh: '事后划分牛熊用规则法，往前看用同时考虑涨跌和波动的切换模型更好。', en: 'Rules date bull and bear markets best afterwards; looking ahead, switching models that use volatility as well as returns do better.' }],
     ['Goulding, Harvey & Mazzoleni (2023), Journal of Financial Economics', 'https://econpapers.repec.org/RePEc:eee:jfinec:v:149:y:2023:i:3:p:378-406', { zh: '快慢两种动量不一致时，市场更可能处在转折点。', en: 'When slow and fast momentum disagree, the market is more likely at a turning point.' }],
     ['Goyal, Welch & Zafirov (2024), Review of Financial Studies', 'https://econpapers.repec.org/RePEc:oup:rfinst:v:37:y:2024:i:11:p:3490-3557', { zh: '多数收益率预测变量在样本外不如历史平均。', en: 'Most predictors of returns do worse out of sample than the historical average.' }],
+    ['Chava, Gallmeyer & Park (2015), Journal of Monetary Economics', 'https://econpapers.repec.org/RePEc:eee:moneco:v:74:y:2015:i:c:p:117-132', { zh: '银行收紧放贷标准之后，约一年内的股票回报偏低，样本内外都成立。本站数据里它是收益率曲线之外最有用的第二条线索。', en: 'After banks tighten lending standards, stock returns over about a year are lower, in and out of sample. In this site’s data it is the most useful clue after the yield curve.' }],
     ['Greenwood, Shleifer & You (2019), Journal of Financial Economics', 'https://shleifer.scholars.harvard.edu/publications/bubbles-fama', { zh: '行业大涨之后崩跌的概率明显上升，但平均回报不一定更低，也说不准时点。', en: 'After a big run-up an industry is much likelier to crash, though not to earn less on average, and the timing is unknowable.' }],
   ];
   function methodSection(host) {
@@ -790,6 +822,9 @@ noteP({ zh: L(SAY_NOTE()) + '比例和回报按交易日统计，检验用月末
     const H = KS.map(k => [k, X.lowHeld(k)]).filter(z => z[1]), S2 = H.filter(([, z]) => z.on.n && z.off.n), sh = (z) => z.held / z.n, frac = (a, b0) => `${a}/${b0}`, cut = (f) => S2.map(([k, z]) => `${nm(k)} ${f(z)}`).join(zh() ? '、' : ', ');
     const curveTxt = zh() ? `收益率曲线过去 18 个月${inv < 0 ? '倒挂过' : '没有倒挂'}（最低 ${pp(inv)} 个百分点${inv >= 0 && inv < 0.25 ? '，离倒挂不远' : ''}）。${S2.length ? `历史上同样深、反弹同样多的时刻：没倒挂时，之后一年再大跌的有 ${cut(z => frac(z.off.hit, z.off.hn))}；倒挂过时是 ${cut(z => frac(z.on.hit, z.on.hn))}。` : ''}` : `The yield curve ${inv < 0 ? 'was' : 'has not been'} inverted in the last 18 months (lowest ${pp(inv)} pp${inv >= 0 && inv < 0.25 ? ', not far off' : ''}).${S2.length ? ` At past moments as deep and after as big a rebound, a deep fall followed within a year without an inversion in ${cut(z => frac(z.off.hit, z.off.hn))}; with one, in ${cut(z => frac(z.on.hit, z.on.hn))}.` : ''}`;
     if (fin(inv)) (inv >= 0 ? pro : con).push(curveTxt);
+    const TL = KS.map(k => [k, X.lights(k)]).filter(z => z[1]); // the three lights
+    if (TL.length) { const n = TL[0][1].now, g = (c) => TL.map(([k, z]) => `${nm(k)} ${frac(z.below[c].hit, z.below[c].n)}`).join(zh() ? '、' : ', ');
+      (n === 0 ? pro : con).push(zh() ? `最有用的三盏灯（收益率曲线、银行放贷、消费者信心）今天${n ? `亮 ${n} 盏` : '一盏没亮'}。指数在 200 日线下方、亮 ${n} 盏的月末，之后一年再大跌的有 ${g(n)}${n < 3 ? `；三盏全亮时是 ${g(3)}` : ''}。` : `Of the three lights that say most (yield curve, bank lending, consumer sentiment) ${n || 'none'} ${n === 1 ? 'is' : 'are'} on. Of month ends below the 200-day average with ${n || 'none'} on, a deep fall followed within a year in ${g(n)}${n < 3 ? `; with all three, in ${g(3)}` : ''}.`); }
     const held = (zs) => zs.map(([k, z]) => `${nm(k)} ${frac(z.like.held, z.like.n)}`).join(zh() ? '、' : ', '), good = H.filter(([, z]) => sh(z.like) >= 0.6), poor = H.filter(([, z]) => sh(z.like) < 0.6);
     if (good.length) pro.push(zh() ? `和今天同类的时刻，低点最终守住的多于没守住的：${held(good)}。` : `At moments like today the low held more often than not: ${held(good)}.`);
     if (poor.length) con.push(zh() ? `和今天同类的时刻，低点守住的只有约一半或更少：${held(poor)}。` : `At moments like today the low held only about half the time or less: ${held(poor)}.`);
@@ -802,8 +837,8 @@ noteP({ zh: L(SAY_NOTE()) + '比例和回报按交易日统计，检验用月末
     const hot = R.semiLatest(), c = hot && hot.yoy > 0.3 ? R.cond(R.state('semiHot'), 'SOX', 252) : null;
     if (c && c.on.n) con.push(zh() ? `全球芯片销售额同比 ${pct(hot.yoy, 0, true)}：行业数据最好的时候，费半其后一年几何平均 ${pct(c.on.geo, 0, true)}（平时 ${pct(c.off.geo, 0, true)}）。` : `Worldwide chip sales are up ${pct(hot.yoy, 0, true)} on the year: after such months semiconductors averaged ${pct(c.on.geo, 0, true)} over the next year (${pct(c.off.geo, 0, true)} otherwise).`);
     const ia = X.v('infl12')[i], iy = X.v('infl')[i], tb = R.policy().tb[i];
-    if (ia >= 0.005 || tb >= 0.005) con.push(zh() ? `通胀 ${pct(iy, 1)}（比一年前${ia >= 0 ? '高' : '低'} ${Math.abs(ia * 100).toFixed(1)} 个百分点），短端利率一年${tb >= 0 ? '升' : '降'} ${Math.abs(tb * 100).toFixed(1)} 个百分点：2022 年的熊市就是在通胀加速时、曲线倒挂之前开始的，上面的曲线信号抓不住这一类。` : `Inflation ${pct(iy, 1)} (${ia >= 0 ? 'up' : 'down'} ${Math.abs(ia * 100).toFixed(1)} pp on the year), the T-bill rate ${tb >= 0 ? 'up' : 'down'} ${Math.abs(tb * 100).toFixed(1)} pp: the 2022 bear market began with inflation rising and before the curve inverted — the kind the curve signal above misses.`);
-    const V = R.cape10(); if (V && V.pctl >= 0.9) con.push(zh() ? `估值高：CAPE ${V.now.toFixed(1)}${V.est ? '（推算）' : ''}，高于 1881 年以来 ${pct(V.pctl, 0)} 的月份；它说明下跌可以多深、长期回报多低，不说明时点。` : `Valuations are high: CAPE ${V.now.toFixed(1)}${V.est ? ' (estimate)' : ''}, above ${pct(V.pctl, 0)} of months since 1881. That speaks to how deep a fall can go and to long-run returns, not to timing.`);
+    if (ia >= 0.005 || tb >= 0.005) con.push(zh() ? `通胀 ${pct(iy, 1)}（比一年前${ia >= 0 ? '高' : '低'} ${Math.abs(ia * 100).toFixed(1)} 个百分点），短端利率一年${tb >= 0 ? '升' : '降'} ${Math.abs(tb * 100).toFixed(1)} 个百分点：2022 年的熊市就是在通胀加速时、曲线倒挂之前开始的，曲线抓不住这一类（那一年亮的灯是消费者信心）。` : `Inflation ${pct(iy, 1)} (${ia >= 0 ? 'up' : 'down'} ${Math.abs(ia * 100).toFixed(1)} pp on the year), the T-bill rate ${tb >= 0 ? 'up' : 'down'} ${Math.abs(tb * 100).toFixed(1)} pp: the 2022 bear market began with inflation rising and before the curve inverted: the curve misses that kind (the light that year was consumer sentiment).`);
+    const V = R.cape10(); if (V && V.pctl >= 0.9) con.push(zh() ? `估值高：CAPE ${V.now.toFixed(1)}${V.est ? '（推算）' : ''}，高于 1881 年以来 ${pct(V.pctl, 0)} 的月份。历史上这预示着之后十年回报偏低；和时点、熊市深度的关系都很弱。` : `Valuations are high: CAPE ${V.now.toFixed(1)}${V.est ? ' (estimate)' : ''}, above ${pct(V.pctl, 0)} of months since 1881. In the past that meant low returns over the next ten years; its link with timing, or with how deep a bear goes, is weak.`);
     return { pro, con };
   }
   function summarySection(host) {
@@ -1008,7 +1043,7 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
     ['history', { zh: '位置与历史', en: 'Position and history' }, [posSection, pathsSection, bullsSection, templatesSection], true],
     ['edge', { zh: '牛熊边界', en: 'The boundary' }, [S.vote, S.low, S.signals, convSection], true],
     ['signals', { zh: '指标与估值', en: 'Indicators and valuation' }, [alertsSection, signsSection, scoreSection, capeSection, layersSection, watchSection], true],
-    ['links', { zh: '变量关系', en: 'How they relate' }, [S.when, S.pair, S.oos, S.lead, S.around, S.corr, S.turns, S.finger], true],
+    ['links', { zh: '变量关系', en: 'How they relate' }, [S.when, S.pair, S.lights, S.oos, S.lead, S.around, S.corr, S.turns, S.finger], true],
     ['semi', { zh: '半导体周期', en: 'Semiconductor cycle' }, [semiSection, S.runup]],
     ['lev', { zh: '杠杆与持仓', en: 'Leverage and holdings' }, [dialSection, stressSection, f3Section]],
     ['method', { zh: '方法与数据', en: 'Methods and data' }, [methodSection]],

@@ -132,3 +132,29 @@ test('jobless claims by state: asked for only once a newer week can be in the fi
   assert.equal(S.claimsDue(w, dayNum('2026-12-23')), false); assert.equal(S.claimsDue(w, dayNum('2026-12-24')), true);
   assert.equal(S.claimsDue(null, dayNum('2026-12-23')), true, 'nothing stored yet'); assert.equal(S.claimsDue({ d0: '2026-11-21', v: [] }, dayNum('2026-12-23')), true);
 });
+
+test('FRED: its CSV of one or more series, and the ids asked for', () => {
+  const t = 'observation_date,NFCI,ANFCI\n2026-12-04,-0.420,.\n2026-12-11,-0.433,-0.440\n2026-12-18,,-0.443\n';
+  assert.deepEqual(S.parseFredCsv(t, ['NFCI', 'ANFCI']), { NFCI: [{ d: '2026-12-04', v: -0.42 }, { d: '2026-12-11', v: -0.433 }], ANFCI: [{ d: '2026-12-11', v: -0.44 }, { d: '2026-12-18', v: -0.443 }] });
+  assert.throws(() => S.parseFredCsv(t, ['ICNSA']), /no column ICNSA/); assert.throws(() => S.parseFredCsv('<html>Access denied</html>', ['NFCI']), /no date column/);
+  assert.deepEqual(S.FRED_SETS.flat(), ['NFCI', 'ANFCI', 'ICNSA', 'PERMIT', 'UMCSENT', 'DRTSCILM', 'CP', 'DFEDTARL', 'DFEDTARU']);
+});
+
+test('the builder with FRED: whole series replaced, quarters, the target range; without it the stored series stand', () => {
+  const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), weeks = (d0, n, f) => Array.from({ length: n }, (_, i) => ({ d: day(d0, 7 * i), v: f(i) }));
+  const cal = { days: [dayNum('2026-12-28'), dayNum('2026-12-29')], asOf: '2026-12-29', capeLast: '2023-09' }, now = new Date('2026-12-30T02:00:00Z');
+  const quarters = (y0, n, f) => Array.from({ length: n }, (_, i) => ({ d: `${y0 + Math.floor(i / 4)}-${String(3 * (i % 4) + 1).padStart(2, '0')}-01`, v: f(i) }));
+  const fred = { NFCI: weeks('1990-01-05', 1100, i => -0.5 + i / 1e4), ANFCI: weeks('1990-01-05', 1100, () => 0.1), ICNSA: weeks('1990-01-06', 1100, i => 2e5 + i), DRTSCILM: quarters(1990, 60, i => i - 20), CP: quarters(1947, 60, i => 20 + i),
+    PERMIT: Array.from({ length: 120 }, (_, i) => ({ d: `${2000 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`, v: 1000 + i })), UMCSENT: Array.from({ length: 120 }, (_, i) => ({ d: `${2000 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`, v: 80 + i % 9 })),
+    DFEDTARL: [{ d: '2026-12-28', v: 4 }, { d: '2026-12-29', v: 4 }], DFEDTARU: [{ d: '2026-12-28', v: 4.25 }, { d: '2026-12-29', v: 4.25 }] };
+  const a = B.buildRegime(null, { yahoo: {}, fred, issues: [] }, cal, now);
+  assert.equal(a.w.NFCI.v.length, 1100); assert.equal(a.w.ICNSA.v[5], 200005); assert.deepEqual(a.q.SLOOS.v.slice(0, 3), [-20, -19, -18]); assert.equal(a.q.SLOOS.q0, '1990-01'); assert.equal(a.q.CP.q0, '1947-01'); assert.equal(a.m.PERMIT.v[1], 1001); assert.equal(a.m.UMCSENT.m0, '2000-01');
+  assert.deepEqual(a.fed, { d: '2026-12-29', lo: 4, hi: 4.25 }); assert.match(a.src.SLOOS.url, /DRTSCILM$/); assert.match(a.src.ICNSA.name, /via FRED/);
+  // FRED refuses: everything it gave stays; the Chicago Fed's file counts only when it reaches further, and the states' claims only add later weeks
+  const end = a.w.ICNSA.d0, last = day(end, 7 * 1099), old = [{ d: day('1990-01-05', 7 * 1000), nfci: 9, anfci: 9 }], st = weeks(day(last, -7 * 400), 402, () => 3e5);
+  const b = B.buildRegime(a, { yahoo: {}, fred: {}, nfci: old, claims: st, issues: ['FRED: refused'] }, cal, now);
+  assert.deepEqual(b.w.NFCI, a.w.NFCI); assert.deepEqual(b.q, a.q); assert.deepEqual(b.fed, a.fed); assert.deepEqual(b.m.PERMIT, a.m.PERMIT); assert.deepEqual(b.issues, ['FRED: refused']);
+  assert.equal(b.w.ICNSA.v.length, 1101); assert.equal(b.w.ICNSA.v[1099], a.w.ICNSA.v[1099], 'stored weeks are not overwritten'); assert.equal(b.w.ICNSA.v[1100], 3e5);
+  assert.throws(() => B.buildRegime(null, { yahoo: {}, fred: Object.assign({}, fred, { DRTSCILM: quarters(1990, 60, () => 300) }), issues: [] }, cal, now), /SLOOS: value 300/);
+  assert.throws(() => B.quarterlySeries([{ d: '2020-01-01', v: 1 }, { d: '2020-03-01', v: 2 }]), /whole number of quarters/);
+});

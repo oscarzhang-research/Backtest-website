@@ -178,3 +178,19 @@ test('without the regime data nothing breaks: what needs them is empty', () => {
     assert.doesNotThrow(() => { Z.runup(); Z.when('SPX'); Z.votes('SPX'); Z.verdicts('SPX'); Z.leadLag('SPX'); Z.around('SPX'); Z.corr(); Z.finger('SPX'); Z.turns('SOX'); Z.lowHeld('SPX'); Z.pair('SPX', 'curveInv18', 252); Z.upSignals('SPX', 0.1); Z.downSignals('SPX'); Z.capeDepth(); });
   } finally { delete require.cache[p1]; delete require.cache[p2]; }
 });
+
+test('three lights: each group by hand, the rise with the count, and the years that had no part in the choice', opt, () => {
+  for (const k of KEYS) {
+    const L = X.lights(k), S = X.LIGHTS.map(id => R.state(id)), x = R.measures(k), o = R.A[k].out, dd = R.ASSETS[k].dd, g = [0, 1].map(() => [0, 1, 2, 3].map(() => [0, 0]));
+    for (let i = Math.max(X.from(k), x.s + 252); i + 252 <= x.e; i++) { if (Core.month[i + 1] === Core.month[i] || !fin(x.sma[i]) || S.some(s => s[i] < 0)) continue; let lo = Infinity; for (let j = i + 1; j <= i + 252; j++) lo = Math.min(lo, o[j]); const z = g[x.v[i] < x.sma[i] ? 0 : 1][S[0][i] + S[1][i] + S[2][i]]; z[0]++; if (lo / o[i] - 1 <= -dd) z[1]++; }
+    [L.below, L.above].forEach((rows, a) => rows.forEach((r, c) => { assert.equal(r.n, g[a][c][0], `${k} ${a} ${c}`); assert.equal(r.hit, g[a][c][1], `${k} ${a} ${c} deep falls`); }));
+    // below the 200-day average the odds of a deep fall rise with the lights: rare with none, usual with three
+    assert.ok(L.below[0].share < 0.2 && L.below[2].share > 0.3 && L.below[3].share > 0.8, k + ' ' + L.below.map(r => r.share.toFixed(2))); assert.ok(L.p < 0.03, `${k} p ${L.p}`);
+    assert.equal(L.now, L.on.reduce((a, b) => a + b, 0)); for (const b of L.bears) assert.ok(b.at.every(c => c >= 0 && c <= 3));
+    const O = X.lightsOos(k); assert.ok(O.lights > 0 && O.curve > 0, k + ' both beat the average forecast');
+  }
+  // the S&P 500 in 1954–89, before the survey of banks: settled
+  assert.deepEqual(X.lights('SPX').early, { from: 1956, rows: [{ n: 44, hit: 0 }, { n: 33, hit: 6 }, { n: 21, hit: 9 }] });
+  // 2022: sentiment was the light the yield curve was not
+  const m22 = X.months('SPX').filter(i => Core.year[i] === 2022), se = R.state('sentDrop'), cu = R.state('curveInv18'); assert.equal(m22.filter(i => se[i] === 1).length, 12); assert.ok(m22.filter(i => cu[i] === 1).length <= 2);
+});

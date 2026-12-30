@@ -67,6 +67,18 @@
     const d0 = Core.parseISO(o.d0); const pts = []; o.v.forEach((x, j) => { if (x != null && isFinite(x)) pts.push([d0 + 7 * j, +x]); });
     return pts.length ? { d0, pts } : null;
   }
+  function decodeQuarterly(o) {
+    if (!o || !o.q0 || !Array.isArray(o.v)) return null; const k0 = isoMk(o.q0), v = o.v.map(x => (x == null ? NaN : +x));
+    return { k0, v, last: k0 + 3 * (v.length - 1), get: (k) => { const j = (k - k0) / 3; return Number.isInteger(j) && j >= 0 && j < v.length ? v[j] : NaN; } };
+  }
+  // A quarterly series as known each day: the quarter beginning with month k is published lag(k) days after its first day,
+  // and used for at most maxAge days from then
+  function quarterlyKnown(Q, lag, maxAge) {
+    const N = Core.N, out = new Float64Array(N).fill(NaN), from = new Int32Array(N).fill(-1); if (!Q) return { v: out, mk: from };
+    const ks = []; for (let j = 0; j < Q.v.length; j++) if (fin(Q.v[j])) ks.push(Q.k0 + 3 * j); const at = (k) => monthStartDay(k) + lag(k); let p = -1;
+    for (let i = 0; i < N; i++) { while (p + 1 < ks.length && at(ks[p + 1]) <= Core.days[i]) p++; if (p >= 0 && Core.days[i] - at(ks[p]) <= (maxAge || 130)) { out[i] = Q.get(ks[p]); from[i] = ks[p]; } }
+    return { v: out, mk: from };
+  }
   // A monthly series as known each day: month k is published lagDays after the month ends (0: on the first day of the
   // next month). Returns the daily values and the month each day sees. A value more than maxAge days past its
   // publication with no newer one (the source has stopped) is not used: the state is unknown, not stale.
@@ -127,10 +139,11 @@
   R.init = function (REG, MAN, DATA) {
     const N = Core.N, S = Core.S;
     R.REG = REG || null; R.MAN = MAN || null;
-    R.d = {}; R.m = {}; R.w = {};
+    R.d = {}; R.m = {}; R.w = {}; R.q = {};
     if (REG && REG.d) for (const k in REG.d) { const x = decodeDaily(REG.d[k]); if (x) R.d[k] = x; }
     if (REG && REG.m) for (const k in REG.m) { const x = decodeMonthly(REG.m[k]); if (x) R.m[k] = x; }
     if (REG && REG.w) for (const k in REG.w) { const x = decodeWeekly(REG.w[k]); if (x) R.w[k] = x; }
+    if (REG && REG.q) for (const k in REG.q) { const x = decodeQuarterly(REG.q[k]); if (x) R.q[k] = x; }
     // CAPE: the site's Shiller series (to 2023-09) extended by the regime data where it continues
     if (DATA && DATA.cape) R.m.CAPE = mergeMonthly(decodeMonthly(DATA.cape), R.m.CAPE);
 
@@ -270,8 +283,8 @@
     for (let i = Core.N - 1; i >= 0 && Core.days[i] >= from; i--) if (!fin(K.v[i]) && Core.days[i] <= to) { K.v[i] = m.x; K.d[i] = d; K.hand = i; }
     return K;
   }
-  // Initial jobless claims by state, summed (weekly; the state file follows the national release by about a week: known
-  // 12 days after the week's Saturday): the 4-week average against a year earlier
+  // Initial jobless claims, not seasonally adjusted (weekly, published the Thursday after the week's Saturday: known 5 days
+  // after it): the 4-week average against a year earlier
   R.claims = function () {
     return memo('claims', () => {
       const W = R.w.ICNSA; if (!W) return null;
@@ -282,7 +295,7 @@
         const b = j - 52; if (b < 3) continue; const b4 = (p[b][1] + p[b - 1][1] + p[b - 2][1] + p[b - 3][1]) / 4;
         if (p[j][0] - p[b][0] === 364) yoy.push([p[j][0], a4 / b4 - 1, a4]);
       }
-      const K = handFill(weeklyKnown({ pts: yoy.map(x => [x[0], x[1]]) }, 12, 30), 'claims', 5);
+      const K = handFill(weeklyKnown({ pts: yoy.map(x => [x[0], x[1]]) }, 5, 30), 'claims', 5);
       const st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] >= 0.15 ? 1 : 0;
       return { yoy, K, st };
     });
@@ -308,6 +321,33 @@
       const st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] > 0 ? 1 : 0;
       return { K, KA, st };
     });
+  };
+  // Bank lending standards (the Fed's quarterly survey of loan officers: net % of banks tightening on business loans to
+  // large and middle-market firms, 1990 on), out about six weeks into its quarter. The state: SLOOS_TIGHT or more.
+  R.SLOOS_TIGHT = 20;
+  R.lending = function () {
+    return memo('lending', () => { const Q = R.q.SLOOS; if (!Q) return null; const K = quarterlyKnown(Q, () => 45), st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] >= R.SLOOS_TIGHT ? 1 : 0; return { Q, K, st }; });
+  };
+  // Corporate profits after tax against a year earlier (the national accounts; revised). A quarter's figure comes with the
+  // second estimate of GDP, about 60 days after the quarter; the fourth quarter's with the third, about 90. State: a fall.
+  R.profits = function () {
+    return memo('profits', () => {
+      const P = R.q.CP; if (!P) return null; const Q = decodeQuarterly({ q0: mkIso(P.k0), v: P.v.map((x, j) => (j >= 4 && fin(x) && P.v[j - 4] > 0 ? x / P.v[j - 4] - 1 : null)) });
+      const K = quarterlyKnown(Q, (k) => 92 + (k % 12 === 9 ? 90 : 60)), st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] < 0 ? 1 : 0; return { P, Q, K, st };
+    });
+  };
+  // Consumer sentiment (University of Michigan; the month's final reading comes out at its end): the change over 12 months
+  // in points. State: down by SENT_DROP or more.
+  R.SENT_DROP = 10;
+  R.sentiment = function () {
+    return memo('sentiment', () => {
+      const M = R.m.UMCSENT; if (!M) return null; const D = decodeMonthly({ m0: mkIso(M.k0), v: M.v.map((x, j) => (j >= 12 && fin(x) && fin(M.v[j - 12]) ? Math.round((x - M.v[j - 12]) * 10) / 10 : null)) });
+      const K = monthlyKnown(D, 1), KL = monthlyKnown(M, 1), st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] <= -R.SENT_DROP ? 1 : 0; return { M, D, K, KL, st };
+    });
+  };
+  // Building permits against a year earlier (Census Bureau, out around the 18th of the next month; revised)
+  R.permits = function () {
+    return memo('permits', () => { const M = R.m.PERMIT; if (!M) return null; const Y = decodeMonthly({ m0: mkIso(M.k0), v: M.v.map((x, j) => (j >= 12 && fin(x) && M.v[j - 12] > 0 ? x / M.v[j - 12] - 1 : null)) }); return { M, Y, K: monthlyKnown(Y, 19) }; });
   };
   // A price ratio's change over n sessions (breadth and credit proxies from ETFs)
   R.ratioChange = function (a, b, n) {
@@ -363,6 +403,9 @@
         case 'claims': { const c = R.claims(); return c && c.st; }
         case 'credit': { const c = R.credit(); return c && c.st; }
         case 'nfci': { const c = R.nfci(); return c && c.st; }
+        case 'sloos20': { const c = R.lending(); return c && c.st; }
+        case 'profNeg': { const c = R.profits(); return c && c.st; }
+        case 'sentDrop': { const c = R.sentiment(); return c && c.st; }
         case 'cape30': { const c = R.valuation(); return c && c.st; }
         case 'hike': return R.policy().hike;
         case 'realRise': { const c = R.policy(); return c.KR ? c.riseSt : null; }
@@ -965,7 +1008,12 @@
   };
 
   // ---------- hand-kept figures (data/manual.js) ----------
-  R.man = (id) => (R.MAN && Array.isArray(R.MAN.items) ? R.MAN.items.find(x => x.id === id) || null : null);
+  // The Fed's target range comes with the daily data (regime-data.js: fed); the hand-kept item lends its name, and its note
+  // for as long as the range is the one it was written about.
+  R.man = (id) => {
+    const m = R.MAN && Array.isArray(R.MAN.items) ? R.MAN.items.find(x => x.id === id) || null : null, F = id === 'fedFunds' && R.REG && R.REG.fed; if (!m || !F || F.d < m.date) return m;
+    const value = `${F.lo.toFixed(2)}–${F.hi.toFixed(2)}%`; return Object.assign({}, m, { value, x: (F.lo + F.hi) / 2, date: F.d, check: 'auto', src: { name: 'Federal Reserve (FRED)', url: 'https://fred.stlouisfed.org/series/DFEDTARU' }, note: value === m.value ? m.note : null });
+  };
   // days since a hand-kept figure's date, against the site's last session
   R.ageDays = (iso) => (iso ? Core.days[Core.N - 1] - Core.parseISO(iso.length === 7 ? iso + '-28' : iso) : NaN);
 

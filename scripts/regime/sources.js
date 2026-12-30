@@ -2,6 +2,7 @@
 // that fails leaves its stored series as they were (scripts/update-regime.js says which). The parsers are pure and
 // tested offline (tests/update-regime.test.js).
 'use strict';
+const { execFile } = require('child_process');
 const { yahoo } = require('../data/sources.js');
 const { dayNum, isoOf } = require('../data/codec.js');
 
@@ -20,6 +21,14 @@ async function getText(url, init = {}, tries = 3) {
   }
   throw err;
 }
+
+// FRED answers curl under its own name and turns away programs that pose as a browser, so it is asked through curl.
+function curlText(url, seconds = 40) {
+  return new Promise((resolve, reject) => execFile('curl', ['-sS', '-f', '-L', '--max-time', String(seconds), url], { maxBuffer: 64 << 20 },
+    (e, out, err) => (e ? reject(new Error(String(err || e.message).trim().split('\n')[0].slice(0, 160))) : resolve(out))));
+}
+// one file per frequency; the last set only over the last weeks (the Fed's target range today)
+const FRED_SETS = [['NFCI', 'ANFCI'], ['ICNSA'], ['PERMIT', 'UMCSENT'], ['DRTSCILM', 'CP'], ['DFEDTARL', 'DFEDTARU']];
 
 // Yahoo Finance: indices (levels) and ETFs (closes and dividends), whole history
 const YAHOO = {
@@ -84,6 +93,17 @@ function parseMultpl(html) {
   const out = new Map(); const re = /<tr[^>]*>\s*<td[^>]*>\s*([A-Z][a-z]{2})\s+(\d{1,2}),\s+(\d{4})\s*<\/td>\s*<td[^>]*>\s*(?:&#x2002;|&#8194;|\s|<[^>]+>)*([\d.]+)/g;
   const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
   let m; while ((m = re.exec(html))) { const mo = MON[m[1]]; if (!mo) continue; const v = +m[4]; if (Number.isFinite(v)) out.set(m[3] + '-' + String(mo).padStart(2, '0'), v); }
+  return out;
+}
+// FRED's CSV of one or more series: a date column and a column per series ('.' or nothing where there is no value).
+// Returns {id: [{d, v}]}.
+function parseFredCsv(txt, ids) {
+  const { head, rows } = csvRows(txt); if (!/date/.test(head[0] || '')) throw new Error('no date column in ' + head.join(',').slice(0, 80));
+  const out = {};
+  for (const id of ids) {
+    const c = head.indexOf(id.toLowerCase()); if (c < 0) throw new Error(`no column ${id}`);
+    out[id] = []; for (const r of rows) { const d = normDate(r[0]), v = num(r[c]); if (d && v != null) out[id].push({ d, v }); }
+  }
   return out;
 }
 // Weekly initial claims from a CSV with a date column and a claims column ('DATE,ICSA' as FRED writes it, or similar)
@@ -215,14 +235,26 @@ async function fetchRegime(prev, opts = {}) {
     return out;
   });
 
-  log('Federal Reserve excess bond premium, Chicago Fed NFCI:');
+  log('Federal Reserve excess bond premium:');
   dl.ebp = await optional('Fed EBP', async () => {
     let txt; try { txt = await getText('https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv'); } catch (e) { txt = await getText('https://www.federalreserve.gov/econresdata/notes/feds-notes/2016/files/ebp_csv.csv'); }
     return parseEbp(txt);
   });
-  dl.nfci = await optional('Chicago Fed NFCI', async () => parseNfci(await getText('https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv')));
-  if (!claimsDue(prev && prev.w && prev.w.ICNSA, today)) log('Initial claims: no newer week is due yet');
-  else { log('Initial claims (Labor Department, by state):'); dl.claims = await optional('initial claims (ar539)', async () => parseAr539(await getText('https://oui.doleta.gov/unemploy/csv/ar539.csv'))); }
+  // Financial conditions, national jobless claims, building permits, consumer sentiment, bank lending standards, corporate
+  // profits and the Fed's target range from FRED; one refusal ends the round
+  log('FRED:'); dl.fred = {};
+  try {
+    for (const ids of FRED_SETS) {
+      Object.assign(dl.fred, parseFredCsv(await (opts.curl || curlText)(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${ids.join(',')}${ids[0] === 'DFEDTARL' ? '&cosd=' + isoOf(today - 60) : ''}`), ids));
+      log(`  ${ids.join(', ')}: to ${ids.map(k => (dl.fred[k].length ? dl.fred[k][dl.fred[k].length - 1].d : '—')).join(', ')}`); await sleep(opts.delay == null ? 1500 : opts.delay);
+    }
+  } catch (e) { dl.issues.push('FRED: ' + e.message); log('  FRED unavailable: ' + e.message); }
+  // without FRED: the Chicago Fed's own file (it stopped in April 2026) and the Labor Department's claims by state
+  if (!dl.fred.NFCI) dl.nfci = await optional('Chicago Fed NFCI', async () => parseNfci(await getText('https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv')));
+  if (!dl.fred.ICNSA) {
+    if (!claimsDue(prev && prev.w && prev.w.ICNSA, today)) log('Initial claims: no newer week is due yet');
+    else { log('Initial claims (Labor Department, by state):'); dl.claims = await optional('initial claims (ar539)', async () => parseAr539(await getText('https://oui.doleta.gov/unemploy/csv/ar539.csv'))); }
+  }
   log('WSTS worldwide semiconductor sales:');
   dl.wsts = await optional('WSTS billings', async () => {
     const page = await getText('https://www.wsts.org/67/Historical-Billings-Report');
@@ -238,4 +270,4 @@ async function fetchRegime(prev, opts = {}) {
   return dl;
 }
 
-module.exports = { YAHOO, fetchRegime, claimsDue, parseEbp, parseNfci, parseBls, parseMultpl, parseClaimsCsv, parseWsts, parseAr539, parseTreasuryCsv, normDate, csvRows };
+module.exports = { YAHOO, FRED_SETS, fetchRegime, claimsDue, parseFredCsv, parseEbp, parseNfci, parseBls, parseMultpl, parseClaimsCsv, parseWsts, parseAr539, parseTreasuryCsv, normDate, csvRows };

@@ -22,7 +22,7 @@
 
   // ---------- the variables, each as known on the day ----------
   // own: computed on the index in question. Percentage-point series are in points, the rest as fractions.
-  X.VARS = ['tr', 'mom12', 'mom1', 'relx', 'vol', 'vix', 'vts', 'ebp', 'gz3', 'nfci', 'hyg', 'curve', 'curve18', 'ntfs', 'labor', 'claims', 'tb12', 'y10d6', 'infl', 'infl12', 'cape', 'rsp', 'sbc', 'chips', 'chipsacc'];
+  X.VARS = ['tr', 'mom12', 'mom1', 'relx', 'vol', 'vix', 'vts', 'ebp', 'gz3', 'nfci', 'sloos', 'hyg', 'curve', 'curve18', 'ntfs', 'labor', 'claims', 'permits', 'sent12', 'profits', 'tb12', 'y10d6', 'infl', 'infl12', 'cape', 'rsp', 'sbc', 'chips', 'chipsacc'];
   X.OWN = ['tr', 'mom12', 'mom1', 'vol'];
   // a monthly series and what is made of it, known lag days after each month's end
   const monthly = (raw, scale) => { const k0 = R.isoMk(raw.m0), v = raw.v.map(x => (x == null ? NaN : x * scale)); return { k0, v, last: k0 + v.length - 1, get: (k) => { const j = k - k0; return j >= 0 && j < v.length ? v[j] : NaN; } }; };
@@ -42,6 +42,10 @@
         case 'ebp': { const c = R.credit(); return c ? c.KE.v : blank(); }
         case 'gz3': { const c = R.credit(); return c ? c.K.v : blank(); }
         case 'nfci': { const c = R.nfci(); return c ? c.K.v : blank(); }
+        case 'sloos': { const c = R.lending(); return c ? c.K.v : blank(); }
+        case 'permits': { const c = R.permits(); return c ? c.K.v : blank(); }
+        case 'sent12': { const c = R.sentiment(); return c ? c.K.v : blank(); }
+        case 'profits': { const c = R.profits(); return c ? c.K.v : blank(); }
         case 'hyg': { const r = R.ratioChange('HYG', 'IEF', 63); return r ? r.v : blank(); }
         case 'rsp': { const r = R.ratioChange('RSP', 'SPY', 126); return r ? r.v : blank(); }
         case 'curve': { const c = R.curve(); return c ? c.K.v : blank(); }
@@ -243,7 +247,7 @@
   // often; buy (signs of panic): the next 12 months return more. p: shiftTest; q: adjusted for the number of signs tested.
   // k: separate stretches on (a year or more apart). say: yes (stands after the adjustment), hint (p < 0.10 only before
   // it), rev (p < 0.10 the other way), no, few (under MIN_K stretches), na (no history).
-  X.SIGNS = { risk: ['curveInv18', 'ntfsNeg', 'unemp', 'claims', 'credit', 'nfci', 'hygWeak', 'hike', 'realRise', 'cape30', 'spxBelow200', 'ndxBelow200', 'soxBelow200', 'rspWeak', 'qqewWeak', 'soxMom80', 'soxRel50', 'semiNeg', 'semiHot'], buy: ['vix30', 'vixInv', 'volNDX', 'volSOX'] };
+  X.SIGNS = { risk: ['curveInv18', 'ntfsNeg', 'unemp', 'claims', 'profNeg', 'sentDrop', 'credit', 'nfci', 'sloos20', 'hygWeak', 'hike', 'realRise', 'cape30', 'spxBelow200', 'ndxBelow200', 'soxBelow200', 'rspWeak', 'qqewWeak', 'soxMom80', 'soxRel50', 'semiNeg', 'semiHot'], buy: ['vix30', 'vixInv', 'volNDX', 'volSOX'] };
   X.MIN_K = 4;
   X.verdicts = (key) => memo('verdicts:' + key, () => {
     const h = 252, A = R.A[key], fl = X.fwdLow(key, h), dd = X.deepLine(key), M = X.months(key).filter(i => fin(fl[i]) && i + h <= A.e), out = {}, tested = [];
@@ -266,7 +270,7 @@
   // how many, in how many separate stretches, the share after which the index fell by its deep line (20%; semiconductors
   // 30%) within h sessions, and the median total return over h. p: by shifting the outcome, the chance of so large a gap
   // between "below, with it" and "below, without it".
-  X.SECOND = ['curveInv18', 'alerts2', 'unemp', 'credit', 'inflUp', 'hike', 'cape30', 'vix30', 'semiNeg'];
+  X.SECOND = ['curveInv18', 'sloos20', 'profNeg', 'sentDrop', 'alerts2', 'unemp', 'credit', 'inflUp', 'hike', 'cape30', 'vix30', 'semiNeg'];
   X.flag = (id) => memo('flag:' + id, () => {
     const o = new Int8Array(Core.N).fill(-1);
     if (id === 'alerts2') { const a = R.alertCount(); for (let i = 0; i < Core.N; i++) if (a[i] >= 0) o[i] = a[i] >= 2 ? 1 : 0; return o; }
@@ -287,19 +291,48 @@
     return { n, base: y.reduce((s, q) => s + q, 0) / Math.max(1, n), cells, p, eps, miss, now, dd, h, from: at[0] };
   });
 
+  // ---------- three lights ----------
+  // The three second conditions that stand up best and say different things: the yield curve inverted within 18 months,
+  // banks tightening lending, consumer sentiment well below a year ago. Month ends by how many are on (all three known:
+  // from 1990), below and above the 200-day average: how many, in how many stretches, how many were followed by a deep
+  // fall within 12 months, the median return over them. p: by shifting the outcome, the chance that the odds below the
+  // average rise with the count as steeply as they do. early: the same on the S&P 500 before 1990, years that had no part
+  // in choosing the lights (two of them: there was no survey of banks yet). bears: the count at each bear market's peak,
+  // at the first close below the 200-day average after it, and at its low.
+  X.LIGHTS = ['curveInv18', 'sloos20', 'sentDrop'];
+  X.lightCount = (ids) => memo('lightCount:' + ids.join(), () => { const S = ids.map(id => R.state(id)); if (S.some(s => !s)) return null; const o = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (S.every(s => s[i] >= 0)) o[i] = S.reduce((a, s) => a + s[i], 0); return o; });
+  X.lights = (key) => memo('lights:' + key, () => {
+    const h = 252, C = X.lightCount(X.LIGHTS); if (!C) return null; const tr = X.v('tr', key), fl = X.fwdLow(key, h), dd = X.deepLine(key), out = R.A[key].out, m = R.measures(key), e = m.e;
+    const M = X.months(key).filter(i => fin(tr[i]) && fin(fl[i]) && C[i] >= 0), y = M.map(i => (fl[i] <= -dd ? 1 : 0)), n = M.length; if (n < 60) return null;
+    const row = (below) => X.LIGHTS.concat([0]).map((_, c) => { let k = 0, hit = 0, runs = 0, last = -2; const rs = []; for (let j = 0; j < n; j++) if (C[M[j]] === c && (tr[M[j]] < 0) === below) { k++; hit += y[j]; if (j !== last + 1) runs++; last = j; rs.push(out[M[j] + h] / out[M[j]] - 1); } return { n: k, runs, hit, share: k ? hit / k : NaN, med: quant(rs, 0.5) }; });
+    const B = []; for (let j = 0; j < n; j++) if (tr[M[j]] < 0) B.push(j); const mc = B.reduce((a, j) => a + C[M[j]], 0) / B.length, slope = (s) => { let a = 0; for (const j of B) a += (C[M[j]] - mc) * y[(j + s) % n]; return a; }, g0 = slope(0) - 1e-9; let c = 0, t = 0; for (let s = 12; s < n - 12; s++) { t++; if (slope(s) >= g0) c++; }
+    const two = X.lightCount(['curveInv18', 'sentDrop']), T = X.v('tr', 'SPX'), F = X.fwdLow('SPX', h), E = X.months('SPX').filter(i => fin(T[i]) && T[i] < 0 && fin(F[i]) && two && two[i] >= 0 && Core.year[i] < 1990);
+    const bears = X.bears(key).filter(b => C[b.pk] >= 0).map(b => { let j = b.pk; while (j < e && !(m.v[j] < m.sma[j])) j++; return { pk: b.pk, tr: b.tr, depth: b.depth, ongoing: !!b.ongoing, at: [C[b.pk], C[j], C[b.tr]] }; });
+    return { n, from: M[0], dd, below: row(true), above: row(false), p: (c + 1) / (t + 1), now: C[e], on: X.LIGHTS.map(id => R.state(id)[e]), under: tr[e] < 0, early: { from: E.length ? Core.year[E[0]] : NaN, rows: [0, 1, 2].map(k => { const z = E.filter(i => two[i] === k); return { n: z.length, hit: z.filter(i => F[i] <= -X.deepLine('SPX')).length }; }) }, bears };
+  });
+  // Out of sample, on the same months: how much smaller the error of the forecast is (as in X.oos) with the trend and the
+  // curve, and with the trend and the number of lights
+  X.LIGHTS_FROM = { SPX: 2000, NDX: 2000, SOX: 2004 };
+  X.lightsOos = (key) => memo('lightsOos:' + key, () => {
+    const C = X.lightCount(X.LIGHTS), cu = R.state('curveInv18'); if (!C) return null; const tr = X.v('tr', key), fl = X.fwdLow(key, 252), dd = X.deepLine(key), M = X.months(key).filter(i => fin(tr[i]) && C[i] >= 0), y = M.map(i => (fin(fl[i]) ? (fl[i] <= -dd ? 1 : 0) : -1)), i0 = M.findIndex(i => Core.year[i] >= X.LIGHTS_FROM[key]);
+    const skill = (code) => { const cnt = new Map(); let na = 0, ha = 0, e1 = 0, e0 = 0; for (let t = 0; t < M.length; t++) { const u = t - 12; if (u >= 0 && y[u] >= 0) { na++; ha += y[u]; const c = cnt.get(code[u]) || [0, 0]; c[0]++; c[1] += y[u]; cnt.set(code[u], c); } if (t < i0 || y[t] < 0 || !na) continue; const b = ha / na, c = cnt.get(code[t]) || [0, 0], p = (c[1] + 12 * b) / (c[0] + 12); e1 += (p - y[t]) ** 2; e0 += (b - y[t]) ** 2; } return 1 - e1 / e0; };
+    return { from: X.LIGHTS_FROM[key], curve: skill(M.map(i => (tr[i] < 0 ? 2 : 0) + cu[i])), lights: skill(M.map(i => (tr[i] < 0 ? 4 : 0) + C[i])) };
+  });
+
   // ---------- do more variables forecast better? ----------
   // A forecast anyone can check: the chance of a deep fall within 12 months is the share of past months in the same state
   // (known by then; shrunk towards the overall share as if by 12 months at that share). Judged only on later months.
   // skill: how much smaller the squared error is than that of always quoting the overall share; sure: the share of
   // resampled years (400 draws) in which it is smaller.
   X.OOS_FROM = { SPX: 1974, NDX: 1998, SOX: 2004 };
-  X.OOS_SETS = [['trend'], ['curve'], ['alerts2'], ['trend', 'curve'], ['trend', 'alerts2'], ['trend', 'curve', 'vol'], ['trend', 'curve', 'infl', 'labor'], ['trend', 'curve', 'vol', 'infl', 'labor', 'hike', 'cape', 'mom']];
+  X.OOS_SETS = [['trend'], ['curve'], ['alerts2'], ['trend', 'curve'], ['trend', 'alerts2'], ['trend', 'profits'], ['trend', 'curve', 'profits'], ['trend', 'curve', 'vol'], ['trend', 'curve', 'infl', 'labor'], ['trend', 'curve', 'vol', 'infl', 'labor', 'hike', 'cape', 'mom']];
   X.oos = (key) => memo('oos:' + key, () => {
     if (['curveInv18', 'unemp', 'hike'].some(id => !R.state(id))) return null;
     const h = 252, M = X.months(key).filter(i => fin(X.v('curve18')[i]) && fin(X.v('tr', key)[i])), fl = X.fwdLow(key, h), dd = X.deepLine(key), y = M.map(i => (fin(fl[i]) ? (fl[i] <= -dd ? 1 : 0) : -1)), n = M.length;
     const i0 = M.findIndex(i => Core.year[i] >= X.OOS_FROM[key]), vol = X.v('vol', key), vm = quant(M.slice(0, i0).map(i => vol[i]).filter(fin), 0.5);
-    const S = { trend: (i) => X.v('tr', key)[i] < 0, curve: (i) => X.v('curve18')[i] < 0, alerts2: (i) => X.flag('alerts2')[i] === 1, vol: (i) => vol[i] >= vm, infl: (i) => X.flag('inflUp')[i] === 1, labor: (i) => R.state('unemp')[i] === 1, hike: (i) => R.state('hike')[i] === 1, cape: (i) => X.v('cape')[i] >= 25, mom: (i) => X.v('mom12', key)[i] < 0 };
-    return { n: y.slice(i0).filter(z => z >= 0).length, from: X.OOS_FROM[key], rate: (() => { const z = y.slice(i0).filter(q => q >= 0); return z.reduce((s, q) => s + q, 0) / z.length; })(), sets: X.OOS_SETS.map(set => {
+    const pr = R.state('profNeg') || []; // profits: from 1948
+    const S = { trend: (i) => X.v('tr', key)[i] < 0, curve: (i) => X.v('curve18')[i] < 0, alerts2: (i) => X.flag('alerts2')[i] === 1, vol: (i) => vol[i] >= vm, infl: (i) => X.flag('inflUp')[i] === 1, labor: (i) => R.state('unemp')[i] === 1, hike: (i) => R.state('hike')[i] === 1, cape: (i) => X.v('cape')[i] >= 25, mom: (i) => X.v('mom12', key)[i] < 0, profits: (i) => pr[i] === 1 };
+    return { n: y.slice(i0).filter(z => z >= 0).length, from: X.OOS_FROM[key], rate: (() => { const z = y.slice(i0).filter(q => q >= 0); return z.reduce((s, q) => s + q, 0) / z.length; })(), sets: X.OOS_SETS.filter(set => !set.includes('profits') || pr.length).map(set => {
       const code = M.map(i => set.reduce((c, s, j) => c + (S[s](i) ? 1 << j : 0), 0)), err = new Map(); let e1 = 0, e0 = 0, na = 0, ha = 0; const cnt = new Map(); const ps = [], ys = [];
       for (let t = 0; t < n; t++) {
         const u = t - 12; if (u >= 0 && y[u] >= 0) { na++; ha += y[u]; const c = cnt.get(code[u]) || [0, 0]; c[0]++; c[1] += y[u]; cnt.set(code[u], c); } // the outcome of month u is known 12 months on

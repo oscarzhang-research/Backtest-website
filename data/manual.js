@@ -1,6 +1,7 @@
 /* data/manual.js — hand-kept figures for the bull/bear dashboard (the regime tab and the overview's market snapshot).
    Only what cannot be downloaded automatically: forward P/Es, sentiment surveys, memory prices, company and policy facts,
-   and the newest reading of a source whose download has stopped (nfci, claims: they stand in for it while fresh).
+   and a reading of the NFCI and of jobless claims (standin: 1) that takes over, while fresh, if their download stops.
+   The Fed's target range is downloaded too: its item here lends the name and the note.
    Each item: id, group, name {zh, en}, value (text as shown), x (the number, when there is one), date (YYYY-MM-DD or
    YYYY-MM: the date the figure describes), stale (days after which it is shown as out of date), src {name, url},
    check: how it was checked — 'source' (read in the original publication), 'cross' (two or more independent reports agree,
@@ -17,15 +18,15 @@ window.__MANUAL__ = {
     { id: 'gsRec', group: 'policy', name: { zh: '高盛：12 个月衰退概率', en: 'Goldman Sachs: 12-month recession odds' }, value: { zh: '20%（此前 15%）', en: '20% (was 15%)' }, x: 0.20, date: '2026-12-15', stale: 60,
       src: { name: 'Nacionale (2026-12)', url: 'https://www.nacionale.com/en/articles/is-us-heading-for-recession-goldman-raises-odds-20-percent-december-2026' }, check: 'cross',
       note: { zh: '理由是金融条件收紧、加息、股市下跌和 AI 融资压力；基准情景仍是扩张。各报道的日期在 12 月 14–19 日之间。', en: 'Citing tighter financial conditions, rate rises, falling stocks and strained AI financing; its base case is still expansion. Reports date it between December 14 and 19.' } },
-    // ---- credit and jobs: the newest readings (nfci and claims stand in for a source that has stopped) ----
-    { id: 'nfci', group: 'credit', name: { zh: '芝加哥联储金融条件指数（NFCI）', en: 'Chicago Fed NFCI' }, value: '−0.438', x: -0.438, date: '2026-12-18', stale: 21,
-      src: { name: 'FRED', url: 'https://fred.stlouisfed.org/series/NFCI' }, check: 'cross',
-      note: { zh: '12 月 23 日公布；低于 0 表示比历史平均宽松。本站的自动下载停在 2026 年 4 月，这里的最新一周在有效期内用于警报。', en: 'Published December 23; below 0 is looser than average. This site’s download stopped in April 2026: while fresh, this week’s reading feeds the alerts.' } },
-    { id: 'claims', group: 'credit', name: { zh: '初请失业金 4 周均值（季调），同比', en: 'Jobless claims, 4-week average (seasonally adjusted), y/y' }, value: { zh: '18.45 万，同比 −14.9%', en: '184,500, −14.9% y/y' }, x: -0.149, date: '2026-12-19', stale: 21,
-      src: { name: 'Advisor Perspectives (2026-12-23)', url: 'https://www.advisorperspectives.com/dshort/updates/2026/12/23/initial-jobless-claims-unchanged-from-last-week-lower-than-expected' }, check: 'cross',
+    // ---- credit and jobs (nfci and claims: only used and shown when their download has stopped) ----
+    { id: 'nfci', group: 'credit', name: { zh: '芝加哥联储金融条件指数（NFCI）', en: 'Chicago Fed NFCI' }, value: '−0.438', x: -0.438, date: '2026-12-18', stale: 21, standin: 1,
+      src: { name: 'FRED', url: 'https://fred.stlouisfed.org/series/NFCI' }, check: 'source',
+      note: { zh: '12 月 23 日公布；低于 0 表示比历史平均宽松。自动数据断更时，在有效期内用于警报。', en: 'Published December 23; below 0 is looser than average. Feeds the alerts, while fresh, if the download stops.' } },
+    { id: 'claims', group: 'credit', name: { zh: '初请失业金 4 周均值（季调），同比', en: 'Jobless claims, 4-week average (seasonally adjusted), y/y' }, value: { zh: '18.45 万，同比 −14.9%', en: '184,500, −14.9% y/y' }, x: -0.149, date: '2026-12-19', stale: 21, standin: 1,
+      src: { name: 'FRED', url: 'https://fred.stlouisfed.org/series/IC4WSA' }, check: 'source',
       note: { zh: '当周 18.1 万；4 周均值为 1969 年 6 月以来最低，一年前为 21.675 万。', en: '181,000 in the week; the 4-week average is the lowest since June 1969, against 216,750 a year earlier.' } },
     { id: 'hyOas', group: 'credit', name: { zh: '高收益债利差（ICE BofA）', en: 'High-yield spread (ICE BofA)' }, value: '3.52%', x: 3.52, date: '2026-12-28', stale: 21,
-      src: { name: 'FRED', url: 'https://fred.stlouisfed.org/series/bamlh0a0hym2' }, check: 'cross',
+      src: { name: 'FRED', url: 'https://fred.stlouisfed.org/series/BAMLH0A0HYM2' }, check: 'source',
       note: { zh: '12 月 15 日到过 3.91%，是一年来最高；52 周区间 2.60%–3.91%。走阔但远没到危机水平。', en: 'It touched 3.91% on December 15, the highest in a year; 52-week range 2.60–3.91%. Wider, but far from crisis levels.' } },
     // ---- valuation ----
     { id: 'spxFwdPE', group: 'valuation', name: { zh: '标普500 远期市盈率', en: 'S&P 500 forward P/E' }, value: '16.6×', x: 16.6, date: '2026-12-11', stale: 45,

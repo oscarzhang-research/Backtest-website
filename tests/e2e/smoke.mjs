@@ -102,7 +102,7 @@ const RG_PAGES = {
   history: { secs: ['rg-pos', 'rg-paths', 'rg-bulls', 'rg-tpl'], charts: 3 },
   edge: { secs: ['rg-vote', 'rg-low', 'rg-sig', 'rg-conv'], charts: 1 },
   signals: { secs: ['rg-alerts', 'rg-signs', 'rg-score', 'rg-cape', 'rg-layers', 'rg-watch'], charts: 1 },
-  links: { secs: ['rg-when', 'rg-pair', 'rg-oos', 'rg-lead', 'rg-around', 'rg-corr', 'rg-turns', 'rg-finger'], charts: 1 },
+  links: { secs: ['rg-when', 'rg-pair', 'rg-lights', 'rg-oos', 'rg-lead', 'rg-around', 'rg-corr', 'rg-turns', 'rg-finger'], charts: 1 },
   semi: { secs: ['rg-semi', 'rg-runup'], charts: 2 },
   lev: { secs: ['rg-dial', 'rg-stress', 'rg-f3'], charts: 2 },
   method: { secs: ['rg-method'], charts: 0 },
@@ -150,7 +150,8 @@ for (const [lang, missing] of on('regime') ? [['zh', false], [null, true]] : [])
       await page.click('#rgIdx button[data-v="NDX"]'); await page.waitForTimeout(1500); if (!/纳指100/.test(await text('rg-low'))) problems.push('the index picker does not redraw the page');
     }
     if (pg === 'links' && !missing) {
-      if ((await q('#rg-when tbody tr:not(.grp)')) < 25) problems.push('not every variable is tested');
+      if ((await q('#rg-when tbody tr:not(.grp)')) < 29) problems.push('not every variable is tested');
+      if ((await q('#rg-lights .rel-lights tbody tr')) !== 4 || !/0\/44/.test(await text('rg-lights'))) problems.push('the three lights are incomplete');
       if ((await q('#rg-around tbody tr:not(.grp)')) < 25 || (await q('#rg-lead tbody tr')) < 20) problems.push('the lead, lag or turning-point table is short');
       const before = await text('rg-pair'); await page.selectOption('#rgSecond', { index: 1 }); await page.waitForTimeout(900);
       if ((await text('rg-pair')) === before) problems.push('the second condition does not change the table');

@@ -184,6 +184,7 @@ test('data/manual.js: every hand-kept figure has a name in both languages, a dat
     assert.match(x.date, /^\d{4}-\d{2}(-\d{2})?$/, x.id + ' date');
     assert.ok(x.src && x.src.name, x.id + ' source');
     assert.ok(['source', 'cross', 'single'].includes(x.check), x.id + ' how it was checked');
+    if (x.standin) assert.ok(Number.isFinite(x.x) && x.stale <= 21, x.id + ' can stand in for a series');
     if (x.src.url) assert.match(x.src.url, /^https:\/\//, x.id + ' link');
     if (x.stale != null) assert.ok(x.stale > 0, x.id + ' shelf life');
     if (x.note) assert.ok(x.note.zh && x.note.en, x.id + ' note');
@@ -329,4 +330,18 @@ test('figures quoted in the texts: worldwide sales and bear markets, real yields
 test('the rule with the trend and curve exit: in T-bills exactly when the pair holds', { skip: !REG }, () => {
   assert.ok(R.RULES.includes('volPair'));
   for (const f of ['TQ3', 'SX3']) { const a = R.rulePos(f, 'volPair'), b = R.rulePos(f, 'vol'), key = f === 'TQ3' ? 'NDX' : 'SOX', x = R.measures(key), inv = R.curve().inv18; let out = 0; for (let i = x.s + 260; i <= x.e; i += 7) { const on = inv[i] === 1 && x.v[i] < x.sma[i]; if (on) out++; assert.equal(a(i), on ? 0 : b(i), `${f} ${Core.iso(i)}`); } assert.ok(out > 20, f); }
+});
+
+test('lending, profits, sentiment, permits: right on the day, not before they are published', { skip: !REG || !REG.q }, () => {
+  const L = R.lending(), P = R.profits(), S = R.sentiment(), B = R.permits(), at = (d) => iso(d), k = (s) => R.isoMk(s);
+  // the October 2008 survey (a net 84% tightening) counts 45 days into the quarter, on November 15
+  assert.equal(L.Q.get(k('2008-10')), 83.6); assert.equal(L.K.mk[at('2008-11-14')], k('2008-07')); assert.equal(L.K.mk[at('2008-11-17')], k('2008-10')); assert.equal(L.st[at('2008-11-17')], 1);
+  // profits of the third quarter: about 60 days after it ends; of the fourth: 90
+  const y = (q) => P.P.get(k(q)) / P.P.get(k(q) - 12) - 1; near(P.K.v[at('2009-12-02')], y('2009-07'), 1e-12, 'third quarter'); assert.equal(P.K.mk[at('2009-11-25')], k('2009-04')); assert.equal(P.K.mk[at('2010-03-25')], k('2009-07')); assert.equal(P.K.mk[at('2010-04-05')], k('2009-10'));
+  // sentiment: the change over twelve months in points, known the day after the month ends
+  near(S.K.v[at('2022-07-05')], S.M.get(k('2022-06')) - S.M.get(k('2021-06')), 0.051, 'June 2022'); assert.equal(S.st[at('2022-07-05')], 1); assert.equal(S.K.mk[at('2022-06-30')], k('2022-05'));
+  near(B.K.v[at('2009-02-20')], B.M.get(k('2009-01')) / B.M.get(k('2008-01')) - 1, 1e-12, 'permits'); assert.equal(B.K.mk[at('2009-02-18')], k('2008-12'));
+  // the Fed's target range comes with the data; the hand-kept note only stays while it is the range it was written about
+  const F = R.man('fedFunds'); assert.equal(F.check, 'auto'); assert.equal(F.value, `${REG.fed.lo.toFixed(2)}–${REG.fed.hi.toFixed(2)}%`); assert.equal(F.date, REG.fed.d);
+  try { const reg = JSON.parse(JSON.stringify(REG)); reg.fed = { d: '2099-01-01', lo: 1, hi: 1.25 }; R.init(reg, MAN, DATA); const G = R.man('fedFunds'); assert.equal(G.value, '1.00–1.25%'); assert.equal(G.note, null); } finally { init(); }
 });
