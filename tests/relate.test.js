@@ -100,7 +100,7 @@ test('out of sample: the forecast uses only outcomes already known, and more var
 test('six ways to call it: states on known days, and a sound switching model', opt, () => {
   for (const k of KEYS) {
     const V = X.votes(k), x = R.measures(k); assert.equal(V.list.length, 6); assert.ok(V.bull + V.bear <= 6 && V.bull + V.bear >= 5);
-    for (const z of V.list) { assert.ok(z.agree > 0.5 && z.agree <= 1, `${k} ${z.id} agrees with hindsight ${z.agree}`); assert.ok(z.peak.n <= z.peak.of && z.low.n <= z.low.of); }
+    for (const z of V.list) { assert.ok(z.agree > 0.5 && z.agree <= 1, `${k} ${z.id} agrees with hindsight ${z.agree}`); assert.ok(z.peak.n + z.peak.early <= z.peak.of && z.low.n + z.low.early <= z.low.of); if (z.peak.n) assert.ok(z.peak.wait > 0, 'a call made after the peak, not one that stood already'); if (z.low.n) assert.ok(z.low.wait > 0); }
     const m = X.method(k, 'ma200'); for (let i = Math.max(X.from(k), x.s + 250); i < x.e; i += 131) assert.equal(m[i], x.v[i] >= x.sma[i] ? 1 : 0); assert.equal(m[X.from(k) - 1], -1, 'no call before the record starts');
     // the filter changes its mind only at its thresholds
     const f = X.method(k, 'filter'), [up, dn] = X.FILT[k]; let ext = X.from(k); for (let i = X.from(k) + 1; i <= x.e; i++) { if (f[i] !== f[i - 1]) { assert.ok(f[i] ? x.v[i] >= x.v[ext] * (1 + up) : x.v[i] <= x.v[ext] * (1 - dn), `${k} ${iso(i)}`); ext = i; } else if (f[i] ? x.v[i] > x.v[ext] : x.v[i] < x.v[ext]) ext = i; }

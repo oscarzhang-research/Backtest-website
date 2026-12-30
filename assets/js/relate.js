@@ -399,12 +399,12 @@
     const list = X.METHODS.map(id => {
       const o = X.method(key, id); let since = e; while (since > 0 && o[since - 1] === o[e]) since--;
       let n = 0, ok = 0, sw = 0; for (let i = X.from(key); i <= e; i++) { if (o[i] < 0) continue; n++; if (o[i] === 1 - st[i]) ok++; if (o[i - 1] >= 0 && o[i - 1] !== o[i]) sw++; }
-      const P = [], L = []; let kP = 0, kL = 0;
+      const P = [], L = []; let kP = 0, kL = 0, eP = 0, eL = 0; // e: already on the other side at the turn itself, so nothing was detected there
       for (const b of bs) {
-        if (o[b.pk] < 0) continue; kP++; for (let i = b.pk; i <= b.tr; i++) if (o[i] === 0) { P.push([i - b.pk, v[i] / v[b.pk] - 1]); break; }
-        if (!b.ongoing) { kL++; for (let i = b.tr; i <= e; i++) if (o[i] === 1) { L.push([i - b.tr, v[i] / v[b.tr] - 1]); break; } }
+        if (o[b.pk] < 0) continue; kP++; if (o[b.pk] === 0) eP++; else for (let i = b.pk; i <= b.tr; i++) if (o[i] === 0) { P.push([i - b.pk, v[i] / v[b.pk] - 1]); break; }
+        if (!b.ongoing) { kL++; if (o[b.tr] === 1) eL++; else for (let i = b.tr; i <= e; i++) if (o[i] === 1) { L.push([i - b.tr, v[i] / v[b.tr] - 1]); break; } }
       }
-      return { id, now: o[e], since, agree: ok / Math.max(1, n), sw10: sw / Math.max(1, n) * 2520, peak: { n: P.length, of: kP, wait: quant(P.map(z => z[0]), 0.5), chg: quant(P.map(z => z[1]), 0.5) }, low: { n: L.length, of: kL, wait: quant(L.map(z => z[0]), 0.5), chg: quant(L.map(z => z[1]), 0.5) } };
+      return { id, now: o[e], since, agree: ok / Math.max(1, n), sw10: sw / Math.max(1, n) * 2520, peak: { n: P.length, early: eP, of: kP, wait: quant(P.map(z => z[0]), 0.5), chg: quant(P.map(z => z[1]), 0.5) }, low: { n: L.length, early: eL, of: kL, wait: quant(L.map(z => z[0]), 0.5), chg: quant(L.map(z => z[1]), 0.5) } };
     });
     const m = R.measures(key), m1 = v[e] / v[e - 21] - 1, slow = m.mom[e] >= 0, fast = m1 >= 0;
     return { list, bull: list.filter(z => z.now === 1).length, bear: list.filter(z => z.now === 0).length, p: X.ms(key).p[e], state: slow ? (fast ? 'bull' : 'correction') : (fast ? 'rebound' : 'bear'), m12: m.mom[e], m1 };
