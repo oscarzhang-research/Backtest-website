@@ -58,6 +58,8 @@ test('bear markets: the Nasdaq-100 list matches the research (9 since 1985), the
   // the semiconductor index's first close 30% below the high: 15 cycles, as in the research (including 2026)
   const sox30 = R.afterFall('SOX', 0.3);
   assert.equal(sox30.length, 15);
+  assert.deepEqual(R.bears('SOX').map(z => z.pk), sox30.map(z => z.pk), 'semiconductor bear markets count from the same 30% line everywhere');
+  for (const k of ['SPX', 'NDX', 'SOX']) assert.equal(R.ASSETS[k].bear.D, R.LINES[k].bear, k + ': one bear line');
   assert.equal(Core.iso(sox30[sox30.length - 1].pk), '2026-06-22');
 });
 
@@ -176,12 +178,14 @@ test('data/manual.js: every hand-kept figure has a name in both languages, a dat
   const ids = new Set();
   for (const x of MAN.items) {
     assert.ok(x.id && !ids.has(x.id), 'unique id ' + x.id); ids.add(x.id);
-    assert.ok(['policy', 'valuation', 'sentiment', 'semis'].includes(x.group), x.id + ' group');
+    assert.ok(['policy', 'credit', 'valuation', 'sentiment', 'semis'].includes(x.group), x.id + ' group');
     assert.ok(x.name && x.name.zh && x.name.en, x.id + ' name');
     assert.ok(x.value != null && (typeof x.value === 'string' || (x.value.zh && x.value.en)), x.id + ' value');
     assert.match(x.date, /^\d{4}-\d{2}(-\d{2})?$/, x.id + ' date');
     assert.ok(x.src && x.src.name, x.id + ' source');
-    assert.equal(typeof x.verified, 'boolean', x.id + ' verified');
+    assert.ok(['source', 'cross', 'single'].includes(x.check), x.id + ' how it was checked');
+    if (x.src.url) assert.match(x.src.url, /^https:\/\//, x.id + ' link');
+    if (x.stale != null) assert.ok(x.stale > 0, x.id + ' shelf life');
     if (x.note) assert.ok(x.note.zh && x.note.en, x.id + ' note');
   }
 });
@@ -278,4 +282,51 @@ test('scorecard, CAPE and the next ten years, the 3× stress test', { skip: !REG
   // the formulas: back to the high is the index move that undoes the fall
   for (const [fdd, sg] of [[-0.5, 0.42], [-0.2, 0.2], [-0.8, 0.9]]) near(R.lev3(R.backToHigh(fdd, sg, 0.04, 0.01, 1), sg, 0.04, 0.01, 1), 1 / (1 + fdd) - 1, 1e-9, 'back to the high');
   near(R.lev3(0.1, 0, 0, 0, 1), 1.1 ** 3 - 1, 1e-12, 'no volatility, no costs: three times the log move');
+});
+
+test('the phase after a bear market: 20% off the low, and it stands until the low gives way', { skip: !REG }, () => {
+  // back below 20% the phase does not return to 'bear' by itself: the highest close since the low decides
+  assert.equal(R.phaseOf(-0.33, -0.425, 0.21, false, R.LINES.SOX), 'newbull'); assert.equal(R.phaseOf(-0.33, -0.425, 0.19, false, R.LINES.SOX), 'bear');
+  for (const k of ['SPX', 'NDX', 'SOX']) {
+    const C = R.cycle(k), x = R.measures(k), v = x.v, bull = R.PHASES.indexOf('newbull'), bear = R.PHASES.indexOf('bear'); let back = 0;
+    for (let i = x.s + 1; i <= x.e; i++) {
+      // the rise is counted from the lowest close since the peak, and a lower low starts it over
+      if (C.PK[i] === C.PK[i - 1] && v[i] < v[C.LO[i - 1]]) { assert.equal(C.LO[i], i); assert.equal(C.TOP[i], 0); }
+      if (C.ph[i] === bear && C.ph[i - 1] === bull && C.PK[i] === C.PK[i - 1]) { back++; assert.equal(C.LO[i], i, `${k} ${Core.iso(i)}: only a new low ends it`); }
+    }
+    assert.ok(back > 0, k + ': false starts exist');
+    for (let i = x.s + 400; i <= x.e; i += 211) { let pk = -1, hi = 0; for (let j = C.LO[i]; j <= i; j++) if (v[j] > hi) { hi = v[j]; pk = j; } assert.ok(pk >= C.LO[i]); near(C.TOP[i], hi / v[C.LO[i]] - 1, 1e-12, `${k} ${Core.iso(i)} highest since the low`); }
+  }
+});
+
+test('CAPE for the months its source has not delivered: rebuilt from prices, close to what was published', { skip: !REG }, () => {
+  const C = R.m.CAPE, end = R.mkOf(Core.N - 1) - 1; assert.ok(C.last >= end, 'reaches the last finished month');
+  if (C.est) { assert.ok(C.est > R.isoMk('2026-06') && C.est <= end); for (let k = C.est; k <= end; k++) { const a = C.get(k), b = C.get(k - 1); assert.ok(a > 5 && a < 80 && Math.abs(a / b - 1) < 0.25, R.mkIso(k) + ' ' + a); } }
+  // the same rule, started from June 2025, against the published values of the next six months
+  const cp = Core.cpiRaw, c0 = R.isoMk(cp.m0), avg = (k) => { let s = 0, n = 0; for (let i = 0; i < Core.N; i++) if (R.mkOf(i) === k) { s += Core.spxPrice[i]; n++; } return s / n; };
+  const k0 = R.isoMk('2025-06'), E = (k) => avg(k) / cp.v[k - c0] / C.get(k), g = Math.pow(E(k0) / E(k0 - 12), 1 / 12);
+  for (let k = k0 + 1; k <= R.isoMk('2025-09'); k++) if (Number.isFinite(cp.v[k - c0])) near(avg(k) / cp.v[k - c0] / (E(k0) * Math.pow(g, k - k0)) / C.get(k), 1, 0.02, R.mkIso(k));
+});
+
+test('a weekly source that has stopped: the reading kept by hand counts while fresh, and never before its date', { skip: !REG }, () => {
+  const day = Core.N - 1, iso0 = (d) => new Date(d * 864e5).toISOString().slice(0, 10), last = Core.days[day];
+  const run = (date, stale) => { const reg = JSON.parse(JSON.stringify(REG)); const W = reg.w.NFCI; W.v = W.v.slice(0, 2000); R.init(reg, { updated: '2026-01-01', items: [{ id: 'nfci', group: 'credit', name: { zh: 'a', en: 'a' }, value: '1', x: 0.25, date, stale, src: { name: 'a' }, check: 'cross' }] }, DATA); return R.nfci().K.v[day]; };
+  try {
+    const f = run(iso0(last - 10), 21); assert.equal(f, 0.25, 'fresh: used');
+    assert.ok(!Number.isFinite(run(iso0(last - 60), 21)), 'past its shelf life: not used'); assert.ok(!Number.isFinite(run(iso0(last - 2), 21)), 'not known yet: a week’s reading comes out days later');
+  } finally { init(); }
+});
+
+test('figures quoted in the texts: worldwide sales and bear markets, real yields, the ten-month rule', { skip: !REG }, () => {
+  const F = R.semiFalls(), all = R.episodes('SOX', 0.2, 0.4).filter(b => !b.ongoing); assert.ok(F.neg.n + F.pos.n <= all.length && F.neg.n >= 6 && F.pos.n >= 3);
+  // by hand: a fall of 20% or more with a month of falling sales between its peak and its low
+  const Y = R.semi().Y; const neg = all.filter(b => { for (let k = R.mkOf(b.pk); k <= R.mkOf(b.tr); k++) if (Y.get(k) < 0) return true; return false; }); assert.equal(F.neg.n, neg.length);
+  const d = neg.map(b => b.depth).sort((a, b) => a - b), m = (d.length - 1) / 2; near(F.neg.med, (d[Math.floor(m)] + d[Math.ceil(m)]) / 2, 1e-12, 'median fall'); assert.ok(F.neg.med < F.pos.med - 0.08, 'deeper with falling sales'); assert.ok(F.lag >= 0, 'prices bottom first');
+  const Q = R.realCorr(); assert.ok(Q.same < 0 && Q.same > -0.5 && Math.abs(Q.next) < 0.25, `real yields: ${Q.same}, ${Q.next}`);
+  assert.ok(R.trendCost('SPX', '2010-01-01') < 0 && R.trendCost('NDX', '2010-01-01') < 0, 'the ten-month rule cost return in the long rise'); assert.ok(R.cape1y() < 0.15, 'CAPE says little about one year');
+});
+
+test('the rule with the trend and curve exit: in T-bills exactly when the pair holds', { skip: !REG }, () => {
+  assert.ok(R.RULES.includes('volPair'));
+  for (const f of ['TQ3', 'SX3']) { const a = R.rulePos(f, 'volPair'), b = R.rulePos(f, 'vol'), key = f === 'TQ3' ? 'NDX' : 'SOX', x = R.measures(key), inv = R.curve().inv18; let out = 0; for (let i = x.s + 260; i <= x.e; i += 7) { const on = inv[i] === 1 && x.v[i] < x.sma[i]; if (on) out++; assert.equal(a(i), on ? 0 : b(i), `${f} ${Core.iso(i)}`); } assert.ok(out > 20, f); }
 });

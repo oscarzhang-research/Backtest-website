@@ -281,9 +281,9 @@
       el.appendChild(section('ch-overview', 'A', ZE('一览：回报、风险与当前位置', 'At a glance: return, risk and where they stand'), ZE('按板块分组，参照 SOXX 与 SPY', 'Grouped by segment, with SOXX and SPY for reference'), overview(tk)));
       el.appendChild(section('ch-growth', 'B', ZE('走势与回撤', 'Paths and drawdowns'), ZE('每个板块单独看，虚线为 SOXX', 'One segment at a time; dashed = SOXX'), growth(tk)));
       el.appendChild(section('ch-cycles', 'C', ZE('存储周期：跌多深、多久修复', 'The memory cycle: how deep, how long to heal'), ZE('从高点下跌到重新站上高点算一轮', 'A cycle runs from a high to the next time that high is regained'), cycles(tk)));
-      el.appendChild(section('ch-forward', 'D', ZE('大跌之后的前瞻收益', 'What happened after big falls'), ZE('距历史高点跌 20%–80% 时买入，1/3/5 年后的结果', 'Buying 20–80% below the all-time high: results 1, 3 and 5 years on'), forward(tk)));
-      el.appendChild(section('ch-corr', 'E', ZE('它们彼此有多相关', 'How closely they move together'), ZE('月度收益相关系数', 'Correlation of monthly returns'), correlation(tk)));
-      el.appendChild(section('ch-today', 'F', ZE('今天在周期的什么位置', 'Where each stands today'), ZE(`截至 ${Core.asOf}`, `As of ${Core.asOf}`), today(tk)));
+      el.appendChild(section('ch-today', 'D', ZE('今天在周期的什么位置', 'Where each stands today'), ZE(`截至 ${Core.asOf}`, `As of ${Core.asOf}`), today(tk)));
+      el.appendChild(section('ch-forward', 'E', ZE('大跌之后的前瞻收益', 'What happened after big falls'), ZE('距历史高点跌 20%–80% 时买入，1/3/5 年后的结果', 'Buying 20–80% below the all-time high: results 1, 3 and 5 years on'), forward(tk)));
+      el.appendChild(section('ch-corr', 'F', ZE('它们彼此有多相关', 'How closely they move together'), ZE('月度收益相关系数', 'Correlation of monthly returns'), correlation(tk)));
       el.appendChild(section('ch-notes', 'G', ZE('数据与提醒', 'Data and caveats'), null, notes()));
     } catch (e) { console.error(e); el.appendChild(h('div', { class: 'empty' }, 'Error: ' + e.message)); }
   };

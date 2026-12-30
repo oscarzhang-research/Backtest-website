@@ -1085,9 +1085,10 @@
     );
     V.parts.out = h('div', { class: 'stack' });
     el.appendChild(h('div', { class: 'lab-layout' }, config, h('div', { class: 'stack', style: { minWidth: 0 } }, V.parts.out)));
+    // the result, whether it was luck (other starting dates, in and out of sample), buying dips, the future
+    el.appendChild(robustPanel());
     el.appendChild(oosPanel());
     el.appendChild(ddPanel());
-    el.appendChild(robustPanel());
     el.appendChild(mcPanel());
     V.renderStrategies();
     requestAnimationFrame(() => V.run());

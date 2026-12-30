@@ -49,7 +49,7 @@
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R2 Missing best days ----------------
+  // ---------------- R3 Missing best days ----------------
   function bestdays(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const chartEl = h('div', { class: 'chart short' }); const tbl = h('div'); const days = h('div'); const tkw = h('div');
     const draw = () => {
@@ -89,11 +89,11 @@
     };
     ctl.appendChild(U.ctl(t('asset'), U.select('rsBest', assetOpts(), RS.best, (v) => { RS.best = v; save(); draw(); })));
     ctl.appendChild(U.ctl(t('period'), U.seg('rsBestPer', [['2006', '2006–2025'], ['2016', '2016–2025'], ['full', zh() ? '全部历史' : 'Full history']], RS.bestPer, (v) => { RS.bestPer = v; save(); draw(); })));
-    host.appendChild(study('r-bestdays', 'R2', { zh: '错过最好的交易日，会损失多少？', en: 'What does missing the best days cost?' }, { zh: '从区间日收益中剔除最好/最差的 N 天后重新复利', en: 'Recompounding after removing the N best/worst daily returns' }, ctl, chartEl, tbl, days, tkw));
+    host.appendChild(study('r-bestdays', 'R3', { zh: '错过最好的交易日，会损失多少？', en: 'What does missing the best days cost?' }, { zh: '从区间日收益中剔除最好/最差的 N 天后重新复利', en: 'Recompounding after removing the N best/worst daily returns' }, ctl, chartEl, tbl, days, tkw));
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R3 Timing (Schwab) ----------------
+  // ---------------- R4 Timing (Schwab) ----------------
   function timing(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' }); const bar = h('div', { class: 'progress', hidden: true }, h('i'));
     const names = zh() ? ['完美择时：每年最低点', '立即投入', '按月分批', '最差择时：每年最高点', '一直持有现金'] : ['Perfect: each year\'s low', 'Invest immediately', 'Monthly installments', 'Worst: each year\'s high', 'Stay in cash'];
@@ -124,11 +124,11 @@
     };
     ctl.appendChild(U.ctl(t('asset'), U.select('rsTim', assetOpts(), RS.timing, (v) => { RS.timing = v; save(); runIt(); })));
     ctl.appendChild(U.ctl(t('lab.horizon'), U.seg('rsTimH', [['10', '10Y'], ['15', '15Y'], ['20', '20Y'], ['30', '30Y']], String(RS.timingH), (v) => { RS.timingH = +v; save(); runIt(); })));
-    host.appendChild(study('r-timing', 'R3', { zh: '择时能力到底值多少钱？（复刻嘉信研究）', en: 'How much is market timing worth? (Schwab replica)' }, { zh: '五位投资者，同样的钱，不同的投入时点', en: 'Five investors, same money, different timing' }, ctl, bar, out));
+    host.appendChild(study('r-timing', 'R4', { zh: '择时能力到底值多少钱？（复刻嘉信研究）', en: 'How much is market timing worth? (Schwab replica)' }, { zh: '五位投资者，同样的钱，不同的投入时点', en: 'Five investors, same money, different timing' }, ctl, bar, out));
     setTimeout(runIt, 120);
   }
 
-  // ---------------- R4 Lump sum vs DCA ----------------
+  // ---------------- R5 Lump sum vs DCA ----------------
   function lsdca(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' });
     const draw = () => {
@@ -156,11 +156,11 @@
     ctl.appendChild(U.ctl(t('asset'), U.select('rsLs', assetOpts(), RS.ls, (v) => { RS.ls = v; save(); draw(); })));
     ctl.appendChild(U.ctl(zh() ? '分批月数' : 'Months to invest', U.seg('rsLsM', [['3', '3'], ['6', '6'], ['12', '12'], ['24', '24'], ['36', '36']], String(RS.lsM), (v) => { RS.lsM = +v; save(); draw(); })));
     ctl.appendChild(U.ctl(t('lab.horizon'), U.seg('rsLsH', [['1', '1Y'], ['3', '3Y'], ['5', '5Y'], ['10', '10Y'], ['20', '20Y']], String(RS.lsH), (v) => { RS.lsH = +v; save(); draw(); })));
-    host.appendChild(study('r-lsdca', 'R4', { zh: '一次性投入 vs 分批投入，谁的胜率更高？', en: 'Lump sum vs staged entry: which wins more often?' }, { zh: '每个月初都当作起点，分批期间的现金赚国库券利息', en: 'Every month start as a start date; waiting cash earns T-bill interest' }, ctl, out));
+    host.appendChild(study('r-lsdca', 'R5', { zh: '一次性投入 vs 分批投入，谁的胜率更高？', en: 'Lump sum vs staged entry: which wins more often?' }, { zh: '每个月初都当作起点，分批期间的现金赚国库券利息', en: 'Every month start as a start date; waiting cash earns T-bill interest' }, ctl, out));
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R5 Forward returns after drawdowns ----------------
+  // ---------------- R8 Forward returns after drawdowns ----------------
   function fwd(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' });
     const B = [[0, -1e-9, zh() ? '处于历史新高' : 'At all-time high'], [-1e-9, -0.05, '0–5%'], [-0.05, -0.10, '5–10%'], [-0.10, -0.20, '10–20%'], [-0.20, -0.30, '20–30%'], [-0.30, -0.50, '30–50%'], [-0.50, -1.01, '> 50%']];
@@ -189,7 +189,7 @@
     };
     ctl.appendChild(U.ctl(t('asset'), U.select('rsFwd', assetOpts(), RS.fwd, (v) => { RS.fwd = v; save(); draw(); })));
     ctl.appendChild(U.ctl(zh() ? '未来持有' : 'Forward', U.seg('rsFwdY', [['1', '1Y'], ['3', '3Y'], ['5', '5Y']], String(RS.fwdY), (v) => { RS.fwdY = +v; save(); draw(); })));
-    host.appendChild(study('r-fwd', 'R5', { zh: '跌了多少再买更好？历史新高还能买吗？', en: 'Buy after a drop — or even at a record high?' }, { zh: '按买入当天距历史高点的回撤分组，统计之后的年化收益', en: 'Forward annualized return grouped by drawdown from the all-time high on the purchase day' }, ctl, out));
+    host.appendChild(study('r-fwd', 'R8', { zh: '跌了多少再买更好？历史新高还能买吗？', en: 'Buy after a drop — or even at a record high?' }, { zh: '按买入当天距历史高点的回撤分组，统计之后的年化收益', en: 'Forward annualized return grouped by drawdown from the all-time high on the purchase day' }, ctl, out));
     requestAnimationFrame(draw);
   }
 
@@ -226,7 +226,7 @@
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R7 Leverage ----------------
+  // ---------------- R16 Leverage ----------------
   function leverage(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' });
     const draw = () => {
@@ -277,11 +277,11 @@
     };
     ctl.appendChild(U.ctl(t('asset'), U.select('rsLev', assetOpts(['SPX', 'QQQ', 'SOXX', 'SMH', 'VGT']), RS.lev, (v) => { RS.lev = v; save(); draw(); })));
     ctl.appendChild(U.ctl(t('start'), U.seg('rsLevS', [['full', zh() ? '数据起点' : 'Data start'], ['2010', '2010-03'], ['2021', '2021-06']], RS.levStart, (v) => { RS.levStart = v; save(); draw(); })));
-    host.appendChild(study('r-lev', 'R7', { zh: '杠杆ETF：波动拖累有多可怕？', en: 'Leveraged ETFs: how bad is volatility drag?' }, { zh: '每日重置 1×/2×/3× 模拟 vs 真实 SOXL / TQQQ', en: 'Daily-reset 1×/2×/3× simulations vs real SOXL / TQQQ' }, ctl, out));
+    host.appendChild(study('r-lev', 'R16', { zh: '杠杆ETF：波动拖累有多可怕？', en: 'Leveraged ETFs: how bad is volatility drag?' }, { zh: '每日重置 1×/2×/3× 模拟 vs 真实 SOXL / TQQQ', en: 'Daily-reset 1×/2×/3× simulations vs real SOXL / TQQQ' }, ctl, out));
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R8 Semiconductor cycles ----------------
+  // ---------------- R15 Semiconductor cycles ----------------
   function semis(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' });
     const draw = () => {
@@ -322,11 +322,11 @@
         : `Since ${Core.iso(s.s).slice(0, 4)}, ${b(U.assetName(k, true))} has had ${b(String(eps20.length))} drawdowns of 20%+ and ${b(String(eps30.length))} of 30%+ (the S&P 500 had ${epsSPX.length} of 20%+ over the same years) — about one every ${(yrs / Math.max(1, eps20.length)).toFixed(1)} years. At the industry level, TechInsights counts 14 chip downturns since 1963, roughly one every 4.4 years. In 2026 the memory super-cycle pushed WSTS's growth forecast above +90%, yet the SOX fell 29% in little over a month in June–July: high growth and high volatility come together.`));
     };
     ctl.appendChild(U.ctl(t('asset'), U.seg('rsSemi', [['SOXX', 'SOXX (2001+)'], ['SMH', 'SMH (2006+)']], RS.semi, (v) => { RS.semi = v; save(); draw(); })));
-    host.appendChild(study('r-semi', 'R8', { zh: '半导体周期：高收益背后的过山车', en: 'The semiconductor cycle: the ride behind the returns' }, { zh: '回撤频率、相对强弱与行业销售周期', en: 'Drawdown frequency, relative strength and the industry sales cycle' }, ctl, out));
+    host.appendChild(study('r-semi', 'R15', { zh: '半导体周期：高收益背后的过山车', en: 'The semiconductor cycle: the ride behind the returns' }, { zh: '回撤频率、相对强弱与行业销售周期', en: 'Drawdown frequency, relative strength and the industry sales cycle' }, ctl, out));
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R9 Crisis playbook ----------------
+  // ---------------- R7 Crisis playbook ----------------
   function crisis(host) {
     const tk = U.tokens(); const keys = ['SPX', 'QQQ', 'SOXX', 'SMH', 'VGT'];
     const rows = FACTS.crises.map(def => ({ def, r: keys.map(k => { const s = Core.S[k]; return Calc.crisis(s.v, s.s, s.e, def); }) }));
@@ -338,7 +338,7 @@
     const tbl = h('table', { class: 'data heat' },
       h('thead', null, h('tr', null, h('th', null, zh() ? '事件（全收益口径）' : 'Episode (total return)'), keys.map(k => h('th', null, h('span', { class: 'th-asset' }, h('i', { style: { background: U.assetColor(k, tk) } }), U.assetName(k, true)))))),
       h('tbody', null, rows.map(({ def, r }) => h('tr', null, h('td', { style: { whiteSpace: 'normal', minWidth: '150px' } }, L(def[1]), h('br'), h('span', { class: 'xs muted' }, r[0] ? Core.iso(r[0].peakI) + ' → ' + Core.iso(r[0].troughI) : '')), r.map(cell)))));
-    host.appendChild(study('r-crisis', 'R9', { zh: '大危机复盘：跌了多少，多久修复？', en: 'Crisis playbook: how deep, how long to recover?' }, { zh: '每个事件在窗口内找前高与谷底，再找收复前高的日期（含股息）', en: 'For each episode: window peak, subsequent trough, and the date the peak was regained (with dividends)' },
+    host.appendChild(study('r-crisis', 'R7', { zh: '大危机复盘：跌了多少，多久修复？', en: 'Crisis playbook: how deep, how long to recover?' }, { zh: '每个事件在窗口内找前高与谷底，再找收复前高的日期（含股息）', en: 'For each episode: window peak, subsequent trough, and the date the peak was regained (with dividends)' },
       h('div', { class: 'table-wrap tall' }, tbl),
       h('p', { class: 'note' }, zh() ? '颜色越深跌幅越大；单元格第二行为重新收复前高的月份；左侧日期为标普500 的前高与谷底。“—”表示该标的当时还没有数据。纳指100 用 QQQ，因此 2000 年的数值从 QQQ 的高点算起；2026 年半导体熊市的日期窗口为 6 月高点起。' : 'Darker = deeper fall; the second line is the month the prior peak was regained; dates on the left are the S&P 500\'s peak and trough. “—” means no data yet for that instrument. The Nasdaq-100 uses QQQ, so 2000 is measured from QQQ\'s peak; the 2026 semis bear is measured from the June high.'),
       take(zh() ? `1929 年的标普500（含股息）用了约 ${b('15 年')}才收复前高；2000 年的纳指100 用了近 ${b('15 年')}；而 2020 年的疫情暴跌从前高到收复${b('不到半年')}。同样是 30% 以上的下跌，修复时间可以相差几十倍——决定因素是下跌前的估值与之后的盈利增长，而不是跌幅本身。` : `The S&P 500 (with dividends) took about ${b('15 years')} to regain its 1929 peak; the Nasdaq-100 took nearly ${b('15 years')} after 2000; the 2020 COVID crash was fully regained in ${b('under six months')}. Falls of similar depth can take wildly different times to heal — valuation before the fall and earnings growth after it matter more than the depth itself.`)));
@@ -427,7 +427,7 @@
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R12 Decades for all ----------------
+  // ---------------- R2 Decades for all ----------------
   function decades(host) {
     const tk = U.tokens(); const keys = ['SPX', 'QQQ', 'SMH', 'SOXX', 'VGT', 'SPY'];
     const per = keys.map(k => { const s = Core.S[k]; const m = {}; for (const d of Calc.byDecade(s.v, s.s, s.e)) m[d.decade] = d; return m; });
@@ -435,11 +435,11 @@
     const tbl = h('table', { class: 'data heat' },
       h('thead', null, h('tr', null, h('th', null, zh() ? '年代' : 'Decade'), keys.map(k => h('th', null, h('span', { class: 'th-asset' }, h('i', { style: { background: U.assetColor(k, tk) } }), U.assetName(k, true)))))),
       h('tbody', null, decs.map(d => h('tr', null, h('td', null, d + 's'), per.map(m => { const x = m[d]; return x ? h('td', { style: { background: U.heatBg(x.cagr, 0.35, tk) } }, U.pct(x.cagr, 1) + (x.full ? '' : '*')) : h('td', { class: 'na' }, '—'); })))));
-    host.appendChild(study('r-decade', 'R12', { zh: '按年代看：没有永远的赢家', en: 'By decade: no permanent winner' }, { zh: '各年代年化收益（全收益，* 为不完整年代或数据不全）', en: 'Annualized return by decade (total return; * = partial decade or data)' }, h('div', { class: 'table-wrap' }, tbl),
+    host.appendChild(study('r-decade', 'R2', { zh: '按年代看：没有永远的赢家', en: 'By decade: no permanent winner' }, { zh: '各年代年化收益（全收益，* 为不完整年代或数据不全）', en: 'Annualized return by decade (total return; * = partial decade or data)' }, h('div', { class: 'table-wrap' }, tbl),
       take(zh() ? `2000 年代，标普500 年化约 −1%，纳指100（QQQ）同样为负；而 2010 与 2020 年代，科技与半导体大幅领先。十年这样的“长期”，也可能恰好落在估值从高位回落的阶段。` : `In the 2000s the S&P 500 returned about −1% a year and the Nasdaq-100 (QQQ) was also negative; in the 2010s and 2020s tech and semis led by wide margins. Even a decade can land entirely inside a de-rating from high valuations.`)));
   }
 
-  // ---------------- R13 VIX ----------------
+  // ---------------- R9 VIX ----------------
   function vix(host) {
     const tk = U.tokens(); const ctl = h('div', { class: 'controls' }); const out = h('div', { class: 'stack' });
     const B = [[0, 12], [12, 16], [16, 20], [20, 25], [25, 30], [30, 40], [40, 200]];
@@ -456,14 +456,16 @@
       out.appendChild(take(zh() ? `1990 年以来，VIX 高于 30 时买入标普500，之后 ${RS.vixH === 252 ? '一年' : RS.vixH === 63 ? '三个月' : '三年'}的平均收益明显高于平静时期——恐慌时期的预期回报更高，是对承担更大波动的补偿。但高 VIX 的日子高度集中在 2008 与 2020 等少数事件中，样本并不独立。` : `Since 1990, buying the S&P 500 with the VIX above 30 was followed by clearly higher average ${RS.vixH === 252 ? '1-year' : RS.vixH === 63 ? '3-month' : '3-year'} returns than calm periods — higher expected returns as compensation for bearing fear. But high-VIX days cluster in a few episodes such as 2008 and 2020, so the samples are far from independent.`));
     };
     ctl.appendChild(U.ctl(zh() ? '之后持有' : 'Forward', U.seg('rsVix', [['63', '3M'], ['252', '1Y'], ['756', '3Y']], String(RS.vixH), (v) => { RS.vixH = +v; save(); draw(); })));
-    host.appendChild(study('r-vix', 'R13', { zh: '恐慌指数（VIX）越高，越该买吗？', en: 'Is a high VIX a buying signal?' }, { zh: '按买入当天 VIX 分组，标普500 之后的平均收益（1990 年起）', en: 'S&P 500 forward return grouped by the VIX on the purchase day (since 1990)' }, ctl, out));
+    host.appendChild(study('r-vix', 'R9', { zh: '恐慌指数（VIX）越高，越该买吗？', en: 'Is a high VIX a buying signal?' }, { zh: '按买入当天 VIX 分组，标普500 之后的平均收益（1990 年起）', en: 'S&P 500 forward return grouped by the VIX on the purchase day (since 1990)' }, ctl, out));
     requestAnimationFrame(draw);
   }
 
-  // ---------------- R14 CAPE ----------------
+  // ---------------- R12 CAPE ----------------
   function cape(host) {
     const tk = U.tokens(); const el = h('div', { class: 'chart' });
-    const cs = Calc.capeScatter(root.__DATA__, 10); const cur = 41.48;
+    const cs = Calc.capeScatter(root.__DATA__, 10);
+    // today's CAPE from the bull/bear tab's data (its latest month; carried forward where the source is late)
+    const R = root.Regime, ok = R && R.ready, vz = ok ? R.valuation() : null, iL = Core.N - 1, live = vz && U.isNum(vz.KC.v[iL]), cur = live ? Math.round(vz.KC.v[iL] * 10) / 10 : 41.5, mk = live ? vz.KC.mk[iL] : -1, when = live ? R.mkIso(mk) : '2026-09', est = live && R.m.CAPE.est && mk >= R.m.CAPE.est, c10 = ok ? R.cape10() : null, fpe = ok ? R.man('spxFwdPE') : null;
     const pred = cs.icpt + cs.slope * Math.log(cur);
     requestAnimationFrame(() => { const c = U.chart(el); if (!c) return;
       const line = []; for (let x = 5; x <= 45; x += 1) line.push([x, cs.icpt + cs.slope * Math.log(x)]);
@@ -478,12 +480,12 @@
             markLine: { silent: true, symbol: 'none', lineStyle: { color: tk.accentLine, width: 1.5, type: 'solid' }, label: { color: tk.ink, formatter: (zh() ? '当前 ' : 'Now ') + cur }, data: [{ xAxis: cur }] } },
         ],
       }), true); });
-    host.appendChild(study('r-cape', 'R14', { zh: '估值与未来十年：CAPE 说了什么？', en: 'Valuation and the next decade: what CAPE says' }, { zh: '每月的 Shiller CAPE 与之后 10 年标普500 的实际年化收益（1928–2016 起点）', en: 'Monthly Shiller CAPE vs the S&P 500\'s next-10-year real annualized return (starts 1928–2016)' }, el,
-      take(zh() ? `历史上起始估值越高，之后十年的实际回报越低（对数回归 R² ≈ ${b(cs.r2.toFixed(2))}）。截至 2026-09-25，CAPE 为 ${b('41.5')}，仅次于 1999 年 12 月的 44.2；按历史回归线外推，对应未来十年实际年化约 ${b(U.pct(pred, 1))}。但要注意：① 回归只解释约三成的差异：CAPE 在 20–30 之间时，之后十年的实际年化从 −4% 到 +15% 都出现过；② 当前盈利高速增长（FactSet 预计 2026 年标普500 盈利 +32%），远期市盈率 19.2 并不极端；③ 半导体等高增长板块的估值口径（远期/历史）差异很大。CAPE 适合校准长期预期，不适合用来择时。` : `Historically, higher starting valuations were followed by lower 10-year real returns (log regression R² ≈ ${b(cs.r2.toFixed(2))}). As of 2026-09-25 CAPE was ${b('41.5')}, second only to December 1999's 44.2; extrapolating the historical fit implies roughly ${b(U.pct(pred, 1))} a year real over the next decade. But: (1) the fit explains only about a third of the variation: with CAPE between 20 and 30, the next decade's real return ranged from −4% to +15% a year; (2) earnings are growing fast (FactSet expects +32% S&P 500 EPS in 2026) and the forward P/E of 19.2 is not extreme; (3) valuation bases (forward vs trailing) differ widely for high-growth sectors like semis. CAPE calibrates long-run expectations; it is not a timing tool.`),
-      h('p', { class: 'note' }, zh() ? 'CAPE 数据：Shiller（经 datahub.io，至 2023-09）；当前值：multpl.com。' : 'CAPE data: Shiller (via datahub.io, to 2023-09); current value: multpl.com.')));
+    host.appendChild(study('r-cape', 'R12', { zh: '估值与未来十年：CAPE 说了什么？', en: 'Valuation and the next decade: what CAPE says' }, { zh: '每月的 Shiller CAPE 与之后 10 年标普500 的实际年化收益（1928–2016 起点）', en: 'Monthly Shiller CAPE vs the S&P 500\'s next-10-year real annualized return (starts 1928–2016)' }, el,
+      take(zh() ? `历史上起始估值越高，之后十年的实际回报越低（对数回归 R² ≈ ${b(cs.r2.toFixed(2))}）。${when} 的 CAPE 为 ${b(cur.toFixed(1))}${est ? '（来源还没更新，按股价和通胀推算）' : ''}${c10 ? `，高于 1881 年以来 ${U.pct(c10.pctl, 0)} 的月份` : ''}（最高是 1999 年 12 月的 44.2）；按历史回归线外推，对应未来十年实际年化约 ${b(U.pct(pred, 1))}。但要注意：① 回归只解释约三成的差异：CAPE 在 20–30 之间时，之后十年的实际年化从 −4% 到 +15% 都出现过；② CAPE 用的是十年平均盈利，盈利高速增长时会显得更贵：${fpe ? `按预期盈利算的远期市盈率是 ${L(fpe.value)}（FactSet，${fpe.date}），并不高` : '按预期盈利算的远期市盈率低得多'}；③ 半导体等高增长板块的估值口径（远期/历史）差异很大。CAPE 适合校准长期预期，不适合用来择时。` : `Historically, higher starting valuations were followed by lower 10-year real returns (log regression R² ≈ ${b(cs.r2.toFixed(2))}). CAPE was ${b(cur.toFixed(1))} in ${when}${est ? ' (carried forward from prices and inflation: the source has not been updated)' : ''}${c10 ? `, above ${U.pct(c10.pctl, 0)} of months since 1881` : ''} (the record is 44.2, December 1999); extrapolating the fitted line implies about ${b(U.pct(pred, 1))} real per year over the next decade. Caveats: ① the regression explains only about a third of the differences: starting from a CAPE of 20–30, the next ten years have ranged from −4% to +15% a year after inflation; ② CAPE uses ten-year average earnings and looks dearer when profits grow fast: ${fpe ? `on expected earnings the forward P/E is ${L(fpe.value)} (FactSet, ${fpe.date}), which is not high` : 'on expected earnings the P/E is far lower'}; ③ P/E conventions (forward or trailing) differ widely for fast-growing sectors such as semiconductors. Use CAPE to set long-run expectations, not to time the market.`),
+      h('p', { class: 'note' }, zh() ? 'CAPE 数据：Shiller（经 datahub.io，至 2023-09），之后为 multpl.com 的月度值；来源还没更新的月份按股价、通胀和盈利趋势推算。' : 'CAPE data: Shiller (via datahub.io, to 2023-09), then multpl.com’s monthly values; months the source has not delivered are carried forward from prices, inflation and the earnings trend.')));
   }
 
-  // ---------------- R15 Concentration ----------------
+  // ---------------- R14 Concentration ----------------
   function conc(host) {
     const tk = U.tokens(); const el = h('div', { class: 'chart short' });
     const funds = FACTS.funds.filter(f => f.top10);
@@ -498,11 +500,11 @@
         { name: zh() ? '英伟达权重' : 'NVIDIA weight', type: 'bar', barMaxWidth: 14, itemStyle: { color: tk.s[1], borderRadius: [0, 3, 3, 0] }, data: nv, label: { show: true, position: 'right', fontSize: 11, color: tk.ink2, formatter: (p) => p.value.toFixed(1) + '%' } },
       ],
     }), true); });
-    host.appendChild(study('r-conc', 'R15', { zh: '集中度：你其实买了多少英伟达？', en: 'Concentration: how much NVIDIA do you really own?' }, { zh: '前十大持仓合计与英伟达权重（发行商披露，2026 年 8–9 月）', en: 'Top-10 weight and NVIDIA weight (issuer disclosures, Aug–Sep 2026)' }, el,
-      take(zh() ? `同时持有 SPY、QQQ、SMH、VGT，看似分散，实际上前几大持仓高度重合：英伟达在 SMH 中约 ${b('19%')}、VGT 中约 ${b('18%')}、QQQ 与 SPY 中约 ${b('8%')}。SMH 与 SOXX 同为半导体，但 SOXX 对单股设上限，英伟达只占约 7%。组合的真实风险取决于“穿透后”的个股暴露，而不是基金数量。` : `Holding SPY, QQQ, SMH and VGT together looks diversified, but their top positions overlap heavily: NVIDIA is about ${b('19%')} of SMH, ${b('18%')} of VGT and ${b('8%')} of QQQ and SPY. SMH and SOXX are both semis funds, yet SOXX caps single names, so NVIDIA is only ~7% there. Real portfolio risk is the look-through exposure to individual stocks, not the number of funds.`)));
+    host.appendChild(study('r-conc', 'R14', { zh: '集中度：你其实买了多少英伟达？', en: 'Concentration: how much NVIDIA do you really own?' }, { zh: '前十大持仓合计与英伟达权重（发行商披露，2026 年 8–9 月）', en: 'Top-10 weight and NVIDIA weight (issuer disclosures, Aug–Sep 2026)' }, el,
+      take(zh() ? `同时持有 SPY、QQQ、SMH、VGT，看似分散，实际上前几大持仓高度重合：英伟达在 SMH 中约 ${b('19%')}、VGT 中约 ${b('18%')}、QQQ 与 SPY 中约 ${b('8%')}。SMH 与 SOXX 同为半导体，但 SOXX 对单股设上限，英伟达只占约 7%。权重每天随股价变：12 月 10 日英伟达在 SMH 中已降到约 15.7%（VanEck）。组合的真实风险取决于“穿透后”的个股暴露，而不是基金数量。` : `Holding SPY, QQQ, SMH and VGT together looks diversified, but their top positions overlap heavily: NVIDIA is about ${b('19%')} of SMH, ${b('18%')} of VGT and ${b('8%')} of QQQ and SPY. SMH and SOXX are both semis funds, yet SOXX caps single names, so NVIDIA is only ~7% there. Weights move with prices: by December 10 NVIDIA was down to about 15.7% of SMH (VanEck). Real portfolio risk is the look-through exposure to individual stocks, not the number of funds.`)));
   }
 
-  // ---------------- R16 NDX since 1985 ----------------
+  // ---------------- R13 NDX since 1985 ----------------
   function ndx(host) {
     const tk = U.tokens(); const el = h('div', { class: 'chart short' });
     const A = Core.ndxAnnual; const ys = Object.keys(A).map(Number).sort((a, c) => a - c);
@@ -519,7 +521,7 @@
         { name: zh() ? '标普500（价格）' : 'S&P 500 (price)', type: 'bar', barMaxWidth: 10, itemStyle: { color: tk.s[1] }, data: ndxR.map(x => spxMap[x[0]] == null ? null : spxMap[x[0]]) },
       ],
     }), true); });
-    host.appendChild(study('r-ndx', 'R16', { zh: '纳指100 自 1985 年以来的全部年度', en: 'Every Nasdaq-100 year since 1985' }, { zh: '价格收益（不含股息），年末点位来自 Yahoo 历史数据', en: 'Price return (no dividends); year-end levels from Yahoo history' }, el,
+    host.appendChild(study('r-ndx', 'R13', { zh: '纳指100 自 1985 年以来的全部年度', en: 'Every Nasdaq-100 year since 1985' }, { zh: '价格收益（不含股息），年末点位来自 Yahoo 历史数据', en: 'Price return (no dividends); year-end levels from Yahoo history' }, el,
       take(zh() ? `1985 年底至 2025 年底（${yrs} 年），纳指100 价格指数从 132 点涨到 25,250 点，年化约 ${b(U.pct(Math.pow(cum, 1 / yrs) - 1, 1))}，同期标普500 价格年化约 ${b(U.pct(Math.pow(cumS, 1 / yrs) - 1, 1))}。它经历过 1999 年 +102% 的疯狂，也经历过 2000–2002 年连续三年、年末累计 ${U.pct(A[2002] / A[1999] - 1, 0)} 的崩塌（盘中高点到低点约 −83%）。本站日频的纳指100 从 1999 年 QQQ 上市开始；1985–1998 年只能以年度数据展示。` : `From end-1985 to end-2025 (${yrs} years) the Nasdaq-100 price index rose from 132 to 25,250, about ${b(U.pct(Math.pow(cum, 1 / yrs) - 1, 1))} a year, against roughly ${b(U.pct(Math.pow(cumS, 1 / yrs) - 1, 1))} for the S&P 500 price index. It saw the +102% mania of 1999 and a three-year collapse in 2000–2002 of ${U.pct(A[2002] / A[1999] - 1, 0)} year-end to year-end (about −83% peak to trough). The site's daily Nasdaq-100 data starts with QQQ in 1999; 1985–1998 can only be shown annually.`)));
   }
 
@@ -531,9 +533,17 @@
 
   V.render = function (el) {
     el.appendChild(h('div', { class: 'section-head' }, h('div', { class: 'eyebrow' }, t('asOf', { d: Core.asOf })), h('h2', null, t('rs.title')), h('p', { class: 'lede' }, t('rs.lede'))));
-    const toc = [['r-holding', { zh: '持有期与亏损概率', en: 'Holding period' }], ['r-bestdays', { zh: '错过最好的日子', en: 'Best days' }], ['r-timing', { zh: '择时的价值', en: 'Timing' }], ['r-lsdca', { zh: '一次性 vs 分批', en: 'Lump vs staged' }], ['r-fwd', { zh: '跌多少再买', en: 'Buy the dip?' }], ['r-season', { zh: '季节性', en: 'Seasonality' }], ['r-lev', { zh: '杠杆损耗', en: 'Leverage' }], ['r-semi', { zh: '半导体周期', en: 'Semi cycle' }], ['r-crisis', { zh: '危机复盘', en: 'Crises' }], ['r-div', { zh: '股息与通胀', en: 'Dividends & inflation' }], ['r-infl', { zh: '通胀环境', en: 'Inflation regimes' }], ['r-decade', { zh: '按年代', en: 'Decades' }], ['r-vix', { zh: 'VIX', en: 'VIX' }], ['r-cape', { zh: '估值 CAPE', en: 'CAPE' }], ['r-conc', { zh: '集中度', en: 'Concentration' }], ['r-ndx', { zh: '纳指 1985+', en: 'NDX 1985+' }], ['r-lit', { zh: '文献', en: 'Literature' }]];
-    el.appendChild(h('nav', { class: 'toc', 'aria-label': 'Contents' }, toc.map(([id, n]) => h('a', { href: '#research', onclick: (e) => { e.preventDefault(); const x = document.getElementById(id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, L(n)))));
-    const fns = [holding, bestdays, timing, lsdca, fwd, season, leverage, semis, crisis, divs, inflation, decades, vix, cape, conc, ndx, lit];
+    // in reading order: holding and entering; falls and fear; inflation and valuation; technology, chips and leverage; literature
+    const GROUPS = [
+      [{ zh: '长期持有与入场', en: 'Holding and entering' }, [['r-holding', holding, { zh: '持有期与亏损概率', en: 'Holding period' }], ['r-decade', decades, { zh: '按年代', en: 'Decades' }], ['r-bestdays', bestdays, { zh: '错过最好的日子', en: 'Best days' }], ['r-timing', timing, { zh: '择时的价值', en: 'Timing' }], ['r-lsdca', lsdca, { zh: '一次性 vs 分批', en: 'Lump vs staged' }], ['r-season', season, { zh: '季节性', en: 'Seasonality' }]]],
+      [{ zh: '下跌与恐慌', en: 'Falls and fear' }, [['r-crisis', crisis, { zh: '危机复盘', en: 'Crises' }], ['r-fwd', fwd, { zh: '跌多少再买', en: 'Buy the dip?' }], ['r-vix', vix, { zh: 'VIX', en: 'VIX' }]]],
+      [{ zh: '通胀与估值', en: 'Inflation and valuation' }, [['r-div', divs, { zh: '股息与通胀', en: 'Dividends & inflation' }], ['r-infl', inflation, { zh: '通胀环境', en: 'Inflation regimes' }], ['r-cape', cape, { zh: '估值 CAPE', en: 'CAPE' }]]],
+      [{ zh: '科技、半导体与杠杆', en: 'Technology, chips and leverage' }, [['r-ndx', ndx, { zh: '纳指 1985+', en: 'NDX 1985+' }], ['r-conc', conc, { zh: '集中度', en: 'Concentration' }], ['r-semi', semis, { zh: '半导体周期', en: 'Semi cycle' }], ['r-lev', leverage, { zh: '杠杆损耗', en: 'Leverage' }]]],
+      [{ zh: '文献', en: 'Literature' }, [['r-lit', lit, { zh: '权威研究', en: 'Studies' }]]],
+    ];
+    const jump = (id) => (e) => { e.preventDefault(); const x = document.getElementById(id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    el.appendChild(h('nav', { class: 'toc-groups', 'aria-label': 'Contents' }, GROUPS.map(([g, list]) => h('div', { class: 'toc' }, h('span', { class: 'toc-g' }, L(g)), ...list.map(([id, , n]) => h('a', { href: '#research', onclick: jump(id) }, L(n)))))));
+    const fns = GROUPS.flatMap(([g, list], k) => list.map(([, f], j) => (j || k === GROUPS.length - 1 ? f : (host) => { host.appendChild(h('div', { class: 'grp-head' }, L(g))); f(host); })));
     for (const f of fns) { try { f(el); } catch (e) { console.error(e); el.appendChild(h('div', { class: 'card empty' }, 'Error: ' + e.message)); } }
   };
   V.onShow = function () { setTimeout(U.resizeAll, 20); };

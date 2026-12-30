@@ -22,7 +22,14 @@ What was added in this round, and what could come next. The next steps are order
   - *P2, the leverage dial.* 3×, 2×, 1× or T-bills from the index's 20-day volatility with a band (TQQQ 25%/30%, SOXL 35%/45%), capped at 2× with two alerts and T-bills with three, and at 1× for SOXL after a 12-month rise of 80%. The break-even volatility, Kelly leverage by volatility regime and six rules backtested with a yearly-cluster bootstrap and leave-one-bear-out ranges: on TQQQ\* since 1985 holding 3× compounded at 13.9% with a −100% worst fall, the volatility switch at 25.5% and the dial at 24.2% with −74%. Keep 3×, switch to 1× or hold T-bills for a fund already held, at a typed-in price.
   - *P3, semiconductors and the watchlist.* The WSTS sales cycle (four growth states and what followed each), the base effect, the T2 confirmation checklist, and hand-kept forward P/Es, sentiment, memory prices and AI-capex figures with their dates and sources; the overview's market snapshot is now computed from the latest data.
   - *P4, alerts.* After each update on `main`, a change in the alerts, a template into or out of T1–T3, or a leverage gear opens a `regime-alert` issue (e-mailed to the owner).
-  - Known gaps: the public NFCI file stops at 2026-04-24; the report-derived watchlist figures are marked unchecked until verified; revised macro series are today's vintages.
+  - *How the variables relate (end of December 2026).* `assets/js/relate.js` turns 25 variables into what was known on the day and asks four questions of each: is a peak less than a year away, will a fall at the correction line become a bear market, is this a bear market, has the low been seen. Tests shift the calendar or redraw whole falls and are adjusted for the number of variables. What it found on data through 2026-12-28:
+    - Before a peak only the yield curve stands up (S&P 500 and Nasdaq-100); on the day a fall reaches the correction line nothing does, on any index.
+    - Trend and curve together tell most: below the 200-day average with an inversion in the last 18 months, a deep fall followed within a year 54%, 89% and 69% of the time (S&P 500, Nasdaq-100, semiconductors), against 1%, 7% and 14% below it without one. The main miss is 2022. Out of sample the pair cuts the forecast error by 13–20%, either alone by −5 to +6%, eight variables by 1–3%.
+    - A rebound of 10% that also regains the 200-day average came off the final low 82% of the time on the S&P 500 and 85% on the Nasdaq-100 (15% and 66% for semiconductors); the rebound alone 66%, 68% and 54%.
+    - Unemployment lags bear markets by about a year. The 25 variables are worth about nine independent signals.
+    - The labels "strong" and "weak evidence" are gone: each on/off indicator now carries the verdict of the same tests on the index picked.
+  - *Same round.* The tab has eight pages with one index picker each; the overview leads with where the indices stand; the deep dives, the research tab, the Lab and the chip stocks follow one order (what it is, risk, timing, size and use); semiconductor bear markets count from 30% everywhere; the S&P 500 dividend estimate no longer counts five SPY dividends on a day like 2026-12-18.
+  - Known gaps: the public NFCI file stops at 2026-04-24 (kept by hand since); the Labor Department file and multpl.com have refused the updater since December and November; most watchlist figures were cross-checked in several reports but not in the original; revised macro series are today's vintages.
 
 ## Next steps
 
@@ -52,4 +59,4 @@ Fractional-Kelly limits by state, "my position" (entry date, price and share of 
 - **Shared condition code** for S6 and C4, and regression pins for the headline numbers of each section.
 - **Shareable links** and **CSV downloads**.
 - **License and data terms.** The code has no license yet; Yahoo's terms restrict redistribution of the embedded prices.
-- **Hand-written facts** (fund profiles, market snapshot, timeline, CAPE) need a refresh every few months.
+- **Hand-written facts** (fund profiles, the watchlist, the timeline) need a refresh every few months; the top-ten holdings are of August–September 2026.

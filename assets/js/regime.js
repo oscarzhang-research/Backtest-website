@@ -23,11 +23,11 @@
   // The three indices and the two 3× funds the dashboard reads. sig: the price series the signals are computed on;
   // out: the series whose returns are measured (total return where the site has one). dd: the fall within the horizon
   // counted as a deep drawdown. bear: the bear-market definition (a fall of D from a high, its low confirmed by a rise
-  // of R), as in the reports the dashboard grew from.
+  // of R), the same line as the phases' (R.LINES).
   R.ASSETS = {
     SPX: { dd: 0.20, bear: { D: 0.20, R: 0.30 } },
     NDX: { dd: 0.20, bear: { D: 0.20, R: 0.60 } },
-    SOX: { dd: 0.30, bear: { D: 0.20, R: 0.40 } },
+    SOX: { dd: 0.30, bear: { D: 0.30, R: 0.40 } },
     TQ3: { dd: 0.50 },
     SX3: { dd: 0.50 },
   };
@@ -166,9 +166,22 @@
     A.SX3 = lev3(A.SOX && !A.SOX.proxy ? A.SOX : null, S.SOXLX, Core.soxlCal);
     R.A = A;
     R.cache = new Map();
+    if (R.m.CAPE) R.m.CAPE = carryCape(R.m.CAPE);
     R.ready = true;
     return R;
   };
+  // Months the CAPE source has not delivered yet, up to the last finished month: CAPE follows the S&P 500's monthly
+  // average over consumer prices, and its ten-year average of real earnings drifts at its own pace of the last 12 months.
+  // Against the published values since 1990 the median miss is 0.2% one month ahead and 0.9% six months ahead. est: the
+  // first month filled in this way (null: none).
+  function carryCape(C) {
+    const cp = Core.cpiRaw && decodeMonthly(Core.cpiRaw), end = mkOf(Core.N - 1) - 1, k0 = C.last; if (k0 == null || !cp || end <= k0) return C;
+    const sum = new Map(); for (let i = Core.N - 1; i >= 0 && mkOf(i) >= k0 - 12; i--) { const k = mkOf(i), o = sum.get(k) || [0, 0]; o[0] += Core.spxPrice[i]; o[1]++; sum.set(k, o); }
+    const px = (k) => { const o = sum.get(k); return o ? o[0] / o[1] : NaN; }, cpi = (k) => (k <= cp.last ? cp.get(k) : cp.get(cp.last) * Math.pow(cp.get(cp.last) / cp.get(cp.last - 12), (k - cp.last) / 12));
+    const E = (k) => px(k) / cpi(k) / C.get(k), g = Math.pow(E(k0) / E(k0 - 12), 1 / 12), v = C.v.slice(0, k0 - C.k0 + 1);
+    for (let k = k0 + 1; k <= end; k++) { const x = px(k) / cpi(k) / (E(k0) * Math.pow(g, k - k0)); if (!fin(x)) return C; v.push(Math.round(x * 100) / 100); }
+    const M = decodeMonthly({ m0: mkIso(C.k0), v: v.map(x => (fin(x) ? x : null)) }); M.est = k0 + 1; return M;
+  }
   function mergeMonthly(a, b) {
     if (!a) return b; if (!b) return a;
     const k0 = Math.min(a.k0, b.k0), k1 = Math.max(a.k0 + a.v.length, b.k0 + b.v.length);
@@ -250,6 +263,13 @@
       return { u, sahm: S3, trend: T3, KS, KT, KU, st, sahmSt };
     });
   };
+  // Where a weekly source has stopped, its newest reading kept by hand (data/manual.js: x, date = the week's end) counts
+  // from lag days after that date for as long as it is fresh (its shelf life). hand: the first session filled this way.
+  function handFill(K, id, lag) {
+    const m = R.man(id); if (!m || !fin(m.x) || !m.date) return K; const d = Core.parseISO(m.date), from = d + lag, to = from + (m.stale || 21); K.hand = -1;
+    for (let i = Core.N - 1; i >= 0 && Core.days[i] >= from; i--) if (!fin(K.v[i]) && Core.days[i] <= to) { K.v[i] = m.x; K.d[i] = d; K.hand = i; }
+    return K;
+  }
   // Initial jobless claims by state, summed (weekly; the state file follows the national release by about a week: known
   // 12 days after the week's Saturday): the 4-week average against a year earlier
   R.claims = function () {
@@ -262,7 +282,7 @@
         const b = j - 52; if (b < 3) continue; const b4 = (p[b][1] + p[b - 1][1] + p[b - 2][1] + p[b - 3][1]) / 4;
         if (p[j][0] - p[b][0] === 364) yoy.push([p[j][0], a4 / b4 - 1, a4]);
       }
-      const K = weeklyKnown({ pts: yoy.map(x => [x[0], x[1]]) }, 12, 30);
+      const K = handFill(weeklyKnown({ pts: yoy.map(x => [x[0], x[1]]) }, 12, 30), 'claims', 5);
       const st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] >= 0.15 ? 1 : 0;
       return { yoy, K, st };
     });
@@ -284,7 +304,7 @@
   R.nfci = function () {
     return memo('nfci', () => {
       const W = R.w.NFCI; if (!W) return null;
-      const K = weeklyKnown(W, 5), KA = weeklyKnown(R.w.ANFCI, 5);
+      const K = handFill(weeklyKnown(W, 5), 'nfci', 5), KA = weeklyKnown(R.w.ANFCI, 5);
       const st = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) if (fin(K.v[i])) st[i] = K.v[i] > 0 ? 1 : 0;
       return { K, KA, st };
     });
@@ -327,6 +347,8 @@
     });
   };
 
+  R.volCut = (key) => memo('volCut:' + key, () => { const x = R.measures(key), v = []; if (!x) return NaN; for (let i = Math.max(x.s, Core.idxOnOrAfter(Core.parseISO('2010-01-04'))); i <= x.e; i++) if (fin(x.vol[i])) v.push(x.vol[i]); return quant(v, 0.9); });
+
   // ---------- the indicators as states (1 on, 0 off, −1 unknown) ----------
   const st = (fn) => { const a = new Int8Array(Core.N).fill(-1); for (let i = 0; i < Core.N; i++) { const x = fn(i); if (x != null) a[i] = x ? 1 : 0; } return a; };
   R.state = function (id) {
@@ -352,6 +374,8 @@
         case 'vixInv': { const v3 = R.d.VIX3M; return v3 && st(i => (i >= v3.s && i <= v3.e && fin(v3.v[i]) && fin(Core.vix[i]) ? Core.vix[i] > v3.v[i] : null)); }
         case 'soxMom80': { const x = m('SOX'); return x && st(i => (fin(x.mom[i]) ? x.mom[i] >= 0.8 : null)); }
         case 'soxRel50': { const a = m('SOX'), b = m('SPX'); return a && st(i => (fin(a.mom[i]) && fin(b.mom[i]) ? (1 + a.mom[i]) / (1 + b.mom[i]) - 1 >= 0.5 : null)); }
+        // 20-day volatility at or above the level exceeded on a tenth of the days since 2010
+        case 'volNDX': case 'volSOX': { const k = id.slice(3), x = m(k), c = R.volCut(k); return x && st(i => (fin(x.vol[i]) ? x.vol[i] >= c : null)); }
         case 'semiNeg': { const c = R.semi(); return c && c.neg; }
         case 'semiHot': { const c = R.semi(); return c && c.hot; }
         case 'hygWeak': { const r = R.ratioChange('HYG', 'IEF', 63); return r && st(i => (fin(r.v[i]) ? r.v[i] <= -0.05 : null)); }
@@ -484,10 +508,12 @@
   // The phase, by the usual conventions: 'bull' (less than the correction line below the high, above the 200-day
   // average), 'weak' (the same but below the 200-day), 'edge' (between the correction and the bear line), 'bear' (this
   // fall has crossed the bear line and not yet risen 20% from its low), 'newbull' (crossed it, then rose 20% from the
-  // low, without a new high yet). up: above the 200-day (null: unknown, taken as above).
-  // recov: a bear market's low has been confirmed but the index is still below the peak it started from.
-  R.phaseOf = function (dd, mdd, reb, up, Ln, recov) {
-    if (mdd <= -Ln.bear) return reb >= 0.2 ? 'newbull' : 'bear';
+  // low, without a new high yet). top: the highest close since the low, as a rise from it — once it has reached 20% the
+  // new bull market stands until the low gives way, rather than coming and going around the line. up: above the 200-day
+  // (null: unknown, taken as above). recov: a bear market's low has been confirmed but the index is still below the peak
+  // it started from.
+  R.phaseOf = function (dd, mdd, top, up, Ln, recov) {
+    if (mdd <= -Ln.bear) return top >= 0.2 ? 'newbull' : 'bear';
     if (dd <= -Ln.corr) return 'edge';
     if (recov) return 'newbull';
     return up === false ? 'weak' : 'bull';
@@ -496,28 +522,29 @@
   // low was confirmed (not the all-time high), so a bear market inside a long stretch below an old high counts on its
   // own (the Nasdaq-100 in 2007–09, below its 2000 high until 2015). A fall to the bear line from the cycle's peak starts
   // a bear market; its low is confirmed as in R.bears (a rise of R from it, or a close above the peak); a new cycle starts
-  // there. PK: the peak the current fall is measured from; LO: the lowest close since; ph: index into R.PHASES.
+  // there. PK: the peak the current fall is measured from (the first of equal closes); LO: the lowest close since; TOP: the
+  // highest close since that low, as a rise from it; ph: index into R.PHASES.
   R.cycle = function (key) {
     return memo('cycle:' + key, () => {
       const a = R.A[key], x = R.measures(key); if (!a || !x) return null;
       const v = a.sig, Ln = R.LINES[key], Rr = ((R.ASSETS[key] || {}).bear || {}).R || 0.3, N = Core.N;
-      const ph = new Int8Array(N).fill(-1), PK = new Int32Array(N).fill(-1), LO = new Int32Array(N).fill(-1), RC = new Int8Array(N);
-      let pk = x.s, lo = x.s, inBear = false, bearPk = -1, recov = false;
+      const ph = new Int8Array(N).fill(-1), PK = new Int32Array(N).fill(-1), LO = new Int32Array(N).fill(-1), RC = new Int8Array(N), TOP = new Float64Array(N).fill(NaN);
+      let pk = x.s, lo = x.s, top = 0, inBear = false, bearPk = -1, recov = false;
       for (let i = x.s; i <= x.e; i++) {
         if (!fin(v[i])) continue;
+        if (v[i] < v[lo]) { lo = i; top = 0; } else top = Math.max(top, v[i] / v[lo] - 1);
         if (inBear) {
-          if (v[i] < v[lo]) lo = i;
-          if (v[i] >= v[lo] * (1 + Rr) || v[i] > v[bearPk]) { inBear = false; recov = v[i] < v[bearPk]; pk = i; lo = i; }
+          if (v[i] >= v[lo] * (1 + Rr) || v[i] > v[bearPk]) { inBear = false; recov = v[i] < v[bearPk]; pk = i; lo = i; top = 0; }
         } else {
-          if (v[i] >= v[pk]) { pk = i; lo = i; } else if (v[i] < v[lo]) lo = i;
+          if (v[i] > v[pk]) { pk = i; lo = i; top = 0; }
           if (recov && v[i] > v[bearPk]) recov = false;
           if (v[i] <= v[pk] * (1 - Ln.bear)) { inBear = true; bearPk = pk; recov = false; }
         }
-        const P = inBear ? bearPk : pk; PK[i] = P; LO[i] = lo; RC[i] = recov ? 1 : 0;
+        const P = inBear ? bearPk : pk; PK[i] = P; LO[i] = lo; RC[i] = recov ? 1 : 0; TOP[i] = top;
         const up = fin(x.sma[i]) ? v[i] > x.sma[i] : null;
-        ph[i] = R.PHASES.indexOf(R.phaseOf(v[i] / v[P] - 1, v[lo] / v[P] - 1, v[i] / v[lo] - 1, up, Ln, recov));
+        ph[i] = R.PHASES.indexOf(R.phaseOf(v[i] / v[P] - 1, v[lo] / v[P] - 1, top, up, Ln, recov));
       }
-      return { ph, PK, LO, RC, Rr };
+      return { ph, PK, LO, RC, TOP, Rr };
     });
   };
   R.POS_FROM = { SPX: '1950-01-03' }; // the S&P 500's falls are compared from 1950, like its bear markets elsewhere
@@ -554,7 +581,7 @@
       };
       const g = { all: grp(() => true), norec: grp(z => !z.recession), rec: grp(z => z.recession), a01: grp(z => z.ac >= 0 && z.ac <= 1), a2: grp(z => z.ac >= 2) };
       const al = R.alertsAt(i);
-      return { key, i, pk, lo, dd, mdd, reb, up, Ln, phase: R.PHASES[C.ph[i]], ath: x.ddAll[i] === dd, depth, from: Math.max(from, x.s), days: Core.days[i] - Core.days[pk],
+      return { key, i, pk, lo, dd, mdd, reb, top: C.TOP[i], up, Ln, phase: R.PHASES[C.ph[i]], ath: x.ddAll[i] === dd, depth, from: Math.max(from, x.s), days: Core.days[i] - Core.days[pk],
         toBear: dd > -Ln.bear ? (1 - Ln.bear) / (1 + dd) - 1 : NaN, toHigh: 1 / (1 + dd) - 1, to200: fin(x.sma[i]) ? x.sma[i] / v[i] - 1 : NaN, toNewBull: 1.2 / (1 + reb) - 1,
         alerts: al, eps, g, f3: f3 ? (key === 'NDX' ? 'TQ3' : 'SX3') : null };
     });
@@ -686,8 +713,9 @@
         if (known) hits.push({ pk: b.pk, on: first >= 0, lead: first >= 0 ? b.pk - first : NaN });
       }
       let since = e; while (since > 0 && st[since - 1] === st[e]) since--;
+      let gap = false; if (since > 0 && st[since - 1] < 0) for (let i = since - 1; i >= 0 && !gap; i--) gap = st[i] >= 0; // the data broke off before this run
       const rate = (q) => (q[0] ? q[1] / q[0] : NaN), geo = (q) => (q[0] ? Math.exp(q[2] / q[0]) - 1 : NaN);
-      return { id, key, now: st[e], since, nOn: g[1][0], nOff: g[0][0], share: g[1][0] / Math.max(1, g[0][0] + g[1][0]), deepOn: rate(g[1]), deepOff: rate(g[0]), geoOn: geo(g[1]), geoOff: geo(g[0]),
+      return { id, key, now: st[e], since, gap, nOn: g[1][0], nOff: g[0][0], share: g[1][0] / Math.max(1, g[0][0] + g[1][0]), deepOn: rate(g[1]), deepOff: rate(g[0]), geoOn: geo(g[1]), geoOff: geo(g[0]),
         hits, hit: hits.length ? hits.filter(z => z.on).length / hits.length : NaN, lead: quant(hits.filter(z => z.on).map(z => z.lead), 0.5) };
     });
   };
@@ -716,7 +744,7 @@
         return { lo, hi, n: zs.length, med: quant(rs, 0.5), min: rs.length ? Math.min(...rs) : NaN, max: rs.length ? Math.max(...rs) : NaN, years: [...new Set(zs.map(p => Core.year[p.i]))] }; });
       const hist = C.v.filter(fin);
       return { pts, a: a0, b, r2: (sxy * sxy) / (sxx * syy), lo: fitNow + quant(res, 0.1), hi: fitNow + quant(res, 0.9), fitNow, now, kNow, bins,
-        pctl: hist.filter(c => c < now).length / hist.length, first: pts[0].k, last: pts[n - 1].k };
+        pctl: hist.filter(c => c < now).length / hist.length, est: !!(C.est && kNow >= C.est), first: pts[0].k, last: pts[n - 1].k };
     });
   };
 
@@ -782,7 +810,7 @@
     return { s, e, mult: val, cagr: Math.pow(val, 1 / yrs) - 1, mdd, t3: n3 / Math.max(1, e - s), swYr: sw / yrs, daily };
   };
   // the rules the dial is compared with
-  R.RULES = ['hold3', 'hold1', 'trend', 'vol', 'trendVol', 'dial'];
+  R.RULES = ['hold3', 'hold1', 'trend', 'vol', 'trendVol', 'dial', 'volPair'];
   R.rulePos = function (fund, rule) {
     const X = R.measures(R.VOL_RULE[fund].idx), g = R.volGear(fund), d = R.dial(fund);
     if (rule === 'hold3') return () => 3;
@@ -791,6 +819,9 @@
     if (rule === 'vol') return (i) => (g[i] < 0 ? 3 : g[i]);
     if (rule === 'trendVol') return (i) => ((fin(X.sma[i]) && X.v[i] < X.sma[i]) || g[i] === 1 ? 1 : 3);
     if (rule === 'dial') return (i) => (d.g[i] < 0 ? 3 : d.g[i]);
+    // the volatility switch, and T-bills while the index is below its 200-day average with an inverted yield curve within
+    // the last 18 months (the pair relate.js finds most telling)
+    if (rule === 'volPair') { const c = R.curve(); return (i) => (c && c.inv18[i] === 1 && fin(X.sma[i]) && X.v[i] < X.sma[i] ? 0 : g[i] < 0 ? 3 : g[i]); }
     return () => 3;
   };
   // a rule against holding the fund: the yearly gain in log return, with a block-bootstrap interval over calendar years,
@@ -894,6 +925,43 @@
     const L = R.semiLatest(), x = R.semi(); if (!L) return [];
     const out = []; for (let q = 1; q <= (n || 12); q++) { const base = x.S3.get(L.mk + q - 12); out.push({ m: mkIso(L.mk + q), yoy: fin(base) ? L.sales / base - 1 : NaN }); }
     return out;
+  };
+
+  // The semiconductor index's finished falls of 20% or more by whether worldwide sales fell below a year earlier at some
+  // point between the peak and the low (the sales of those months, known later): count, median, shallowest and deepest fall,
+  // shortest and longest; and how many months after the price low sales growth bottomed (within −6 … +12)
+  R.semiFalls = function () {
+    return memo('semiFalls', () => {
+      const x = R.semi(); if (!x) return null; const g = { neg: [], pos: [] }, lag = [];
+      for (const b of R.episodes('SOX', 0.2, R.ASSETS.SOX.bear.R)) {
+        if (b.ongoing) continue; const a = mkOf(b.pk), z = mkOf(b.tr); let below = false, known = false; for (let k = a; k <= z; k++) { const y = x.Y.get(k); if (fin(y)) known = true; if (y < 0) below = true; } if (!known) continue;
+        g[below ? 'neg' : 'pos'].push(b); let lo = null; for (let k = z - 6; k <= z + 12; k++) if (fin(x.Y.get(k)) && (lo == null || x.Y.get(k) < x.Y.get(lo))) lo = k; if (lo != null) lag.push(lo - z);
+      }
+      const sum = (bs) => ({ n: bs.length, med: quant(bs.map(b => b.depth), 0.5), min: Math.min(...bs.map(b => b.depth)), max: Math.max(...bs.map(b => b.depth)), d0: Math.min(...bs.map(b => b.days)), d1: Math.max(...bs.map(b => b.days)) });
+      return { neg: sum(g.neg), pos: sum(g.pos), negNoRec: sum(g.neg.filter(b => !b.recession)), lag: quant(lag, 0.5) };
+    });
+  };
+  // The month's change in the 10-year real yield against the Nasdaq-100's return in the same month and over the next year
+  R.realCorr = function () {
+    return memo('realCorr', () => {
+      const ry = R.m.RY10, A = R.A.NDX; if (!ry || !A) return null; const x = [], y = [], u = [], w = [], me = Array.from(Core.monthEnds).filter(i => i >= A.s && i <= A.e);
+      for (let q = 1; q < me.length; q++) { const d = ry.get(mkOf(me[q])) - ry.get(mkOf(me[q]) - 1); if (!fin(d)) continue; x.push(d); y.push(A.out[me[q]] / A.out[me[q - 1]] - 1); if (me[q] + 252 <= A.e) { u.push(d); w.push(A.out[me[q] + 252] / A.out[me[q]] - 1); } }
+      const r = (a, b) => { const n = a.length, ma = a.reduce((s, z) => s + z, 0) / n, mb = b.reduce((s, z) => s + z, 0) / n; let p = 0, q = 0, t = 0; for (let i = 0; i < n; i++) { p += (a[i] - ma) * (b[i] - mb); q += (a[i] - ma) ** 2; t += (b[i] - mb) ** 2; } return p / Math.sqrt(q * t); };
+      return { same: r(x, y), next: r(u, w), n: x.length };
+    });
+  };
+  // What the ten-month-average rule (T-bills below it) cost or gained a year against holding, since a date
+  R.trendCost = function (key, from) {
+    return memo('trendCost:' + key + ':' + from, () => {
+      const x = R.measures(key), A = R.A[key], cash = Core.S.CASH.v; if (!x) return NaN; const a = Math.max(A.s, Core.idxOnOrAfter(Core.parseISO(from))); let m = 0;
+      for (let i = a; i < A.e; i++) m += x.below10m[i] < 0 ? Math.log(cash[i + 1] / cash[i]) : Math.log(A.out[i + 1] / A.out[i]);
+      const y = (Core.days[A.e] - Core.days[a]) / 365.25; return Math.exp(m / y) - Math.exp(Math.log(A.out[A.e] / A.out[a]) / y);
+    });
+  };
+  // How much of the spread of the S&P 500's next-year return CAPE explains (R² on its logarithm, month ends)
+  R.cape1y = function () {
+    return memo('cape1y', () => { const C = R.m.CAPE, S = Core.S.SPX; if (!C) return NaN; const x = [], y = []; for (const i of Core.monthEnds) { const c = C.get(mkOf(i)); if (i >= S.s && i + 252 <= S.e && fin(c)) { x.push(Math.log(c)); y.push(Math.log(S.v[i + 252] / S.v[i])); } }
+      const n = x.length, mx = x.reduce((s, z) => s + z, 0) / n, my = y.reduce((s, z) => s + z, 0) / n; let p = 0, q = 0, t = 0; for (let i = 0; i < n; i++) { p += (x[i] - mx) * (y[i] - my); q += (x[i] - mx) ** 2; t += (y[i] - my) ** 2; } return p * p / (q * t); });
   };
 
   // ---------- hand-kept figures (data/manual.js) ----------
