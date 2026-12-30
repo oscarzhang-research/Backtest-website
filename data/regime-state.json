@@ -1,0 +1,37 @@
+{
+ "asOf": "2026-12-29",
+ "alerts": {
+  "lit": 0,
+  "known": 5,
+  "level": 0,
+  "on": []
+ },
+ "tpl": {
+  "SPX": "none",
+  "NDX": "T0",
+  "SOX": "T1"
+ },
+ "dd": {
+  "SPX": -0.054,
+  "NDX": -0.111,
+  "SOX": -0.342
+ },
+ "phase": {
+  "SPX": "weak",
+  "NDX": "edge",
+  "SOX": "newbull"
+ },
+ "reb": {
+  "SPX": 0.073,
+  "NDX": 0.109,
+  "SOX": 0.146
+ },
+ "gear": {
+  "TQ3": 1,
+  "SX3": 1
+ },
+ "vol": {
+  "TQ3": 0.279,
+  "SX3": 0.628
+ }
+}

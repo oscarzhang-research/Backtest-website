@@ -667,8 +667,11 @@
     return card;
   }
 
+  // how many of the strategies are switched on, as shown in the panel's title
+  const onCount = () => ` (${LS.strategies.filter(s => s.on).length}/${LS.strategies.length})`;
   V.renderStrategies = function () {
     const tk = U.tokens(); const host = V.parts.strats; U.clear(host);
+    if (V.parts.count) V.parts.count.textContent = onCount();
     LS.strategies.forEach(s => host.appendChild(strategyCard(s, tk)));
     const full = LS.strategies.length >= MAXS;
     const addSel = U.select('addType', typeOptions(['', t('lab.add')]), '', (v) => { if (v && !v.startsWith('__')) V.add(v); });
@@ -757,7 +760,7 @@
   V.copyKpi = function () {
     const run = V.results; if (!run || run.error) return;
     const lines = [['metric', ...run.res.map(x => '"' + nameOf(x.s).replace(/"/g, '') + '"')].join(',')];
-    for (const [key] of KROWS) lines.push([t('k.' + key), ...run.res.map(x => x.r.error ? '' : String(x.r[key]))].join(','));
+    for (const [key] of KROWS) lines.push([t('k.' + key) + (key === 'longestUW' ? (I18N.lang === 'zh' ? '（天）' : ' (days)') : ''), ...run.res.map(x => x.r.error ? '' : String(x.r[key]))].join(','));
     U.copyText(lines.join('\n'));
   };
 
@@ -901,7 +904,9 @@
         const o3 = U.baseOpt(tk, { grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true }, xAxis: U.timeAxis(tk), yAxis: U.valAxis(tk, { max: 0, axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (x) => Math.round(x * 100) + '%' } }),
           series: [U.lineSeries(zh ? '距前高' : 'From high', d, U.assetColor(key, tk), { sampling: null, areaStyle: { color: U.assetColor(key, tk), opacity: 0.1 }, markLine: { silent: true, symbol: 'none', lineStyle: { color: tk.ruleStrong, type: 'dashed' }, label: { color: tk.muted, fontSize: 10.5, position: 'insideStartTop', formatter: '−' + LS.dd.x + '%' }, data: [{ yAxis: -LS.dd.x / 100 }] } }),
             { name: zh ? '触发' : 'Trigger', type: 'scatter', data: pts, symbolSize: 9, itemStyle: { color: tk.pos, borderColor: tk.surface, borderWidth: 1.5 }, z: 5 }] });
-        o3.tooltip = { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => { if (p.seriesType !== 'scatter') { const i = Core.idxOnOrBefore(Math.round(p.value[0] / U.dayMs)); return U.ttHead(Core.iso(i)) + U.ttRow(p.color, zh ? '距前高' : 'From high', U.pct(p.value[1], 1)); } const hh = p.data.hh; return U.ttHead((zh ? '触发 ' : 'Trigger ') + Core.iso(hh.i)) + U.ttRow(tk.s[0], zh ? '前高日期' : 'Previous high', Core.iso(hh.peakI)) + U.ttRow(tk.s[0], zh ? '之后再跌' : 'Fell further', U.pct(hh.further, 1)) + U.ttRow(tk.s[0], zh ? '1 年后' : '1 yr later', U.pct(hh.f1, 1)) + U.ttRow(tk.s[0], zh ? '3 年后' : '3 yrs later', U.pct(hh.f3, 1)) + U.ttRow(tk.s[0], zh ? '收复前高' : 'Recovered', hh.rec >= 0 ? Core.iso(hh.rec) : (zh ? '尚未' : 'not yet')); } };
+        // along the line: the day and its distance from the high; at a dot: what followed that purchase
+        const nearX = (U.ts(i1) - U.ts(i0)) * 0.007;
+        o3.tooltip = { trigger: 'axis', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (ps) => { const q = [].concat(ps), ln = q.find(z => z.seriesType === 'line'), dot = q.find(z => z.seriesType === 'scatter' && (!ln || Math.abs(z.value[0] - ln.value[0]) <= nearX)), p = dot || ln; if (!p) return ''; if (p.seriesType !== 'scatter') { const i = Core.idxOnOrBefore(Math.round(p.value[0] / U.dayMs)); return U.ttHead(Core.iso(i)) + U.ttRow(p.color, zh ? '距前高' : 'From high', U.pct(p.value[1], 1)); } const hh = p.data.hh; return U.ttHead((zh ? '触发 ' : 'Trigger ') + Core.iso(hh.i)) + U.ttRow(tk.s[0], zh ? '前高日期' : 'Previous high', Core.iso(hh.peakI)) + U.ttRow(tk.s[0], zh ? '之后再跌' : 'Fell further', U.pct(hh.further, 1)) + U.ttRow(tk.s[0], zh ? '1 年后' : '1 yr later', U.pct(hh.f1, 1)) + U.ttRow(tk.s[0], zh ? '3 年后' : '3 yrs later', U.pct(hh.f3, 1)) + U.ttRow(tk.s[0], zh ? '收复前高' : 'Recovered', hh.rec >= 0 ? Core.iso(hh.rec) : (zh ? '尚未' : 'not yet')); } };
         c.setOption(o3, true);
       }
     });
@@ -1080,14 +1085,15 @@
         h('div', { class: 'fieldgrid' }, U.ctl(t('start'), startIn), U.ctl(t('end'), endIn)),
         h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'lbl xs muted' }, I18N.lang === 'zh' ? '从著名的高点/低点开始' : 'Start at a famous top or bottom'), presetBtns)),
       h('div', { class: 'card stack' }, h('div', { class: 'panel-title' }, t('lab.funding')), fundGrid),
-      h('details', { class: 'card', open: (root.innerWidth || 1200) > 980 }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.strategies') + ' (' + LS.strategies.filter(s => s.on).length + '/' + LS.strategies.length + ')' + ((root.innerWidth || 1200) > 980 ? '' : (I18N.lang === 'zh' ? ' · 点击展开编辑' : ' · tap to edit'))), h('div', { style: { marginTop: '10px' } }, V.parts.strats)),
+      h('details', { class: 'card', open: (root.innerWidth || 1200) > 980 }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.strategies'), V.parts.count = h('span', null, onCount()), ((root.innerWidth || 1200) > 980 ? '' : (I18N.lang === 'zh' ? ' · 点击展开编辑' : ' · tap to edit'))), h('div', { style: { marginTop: '10px' } }, V.parts.strats)),
       h('details', { class: 'card' }, h('summary', { class: 'panel-title', style: { cursor: 'pointer' } }, t('lab.advanced')), h('div', { style: { marginTop: '10px' } }, adv)),
     );
     V.parts.out = h('div', { class: 'stack' });
     el.appendChild(h('div', { class: 'lab-layout' }, config, h('div', { class: 'stack', style: { minWidth: 0 } }, V.parts.out)));
+    // the result, whether it was luck (other starting dates, in and out of sample), buying dips, the future
+    el.appendChild(robustPanel());
     el.appendChild(oosPanel());
     el.appendChild(ddPanel());
-    el.appendChild(robustPanel());
     el.appendChild(mcPanel());
     V.renderStrategies();
     requestAnimationFrame(() => V.run());

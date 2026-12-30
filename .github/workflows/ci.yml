@@ -34,6 +34,19 @@ jobs:
           node-version: 22
       - run: node scripts/rewind-tests.js --sessions 20
 
+  # The other direction: a test that states a finding ("nine bear markets since 1985") would stop the daily update on
+  # the day a new bear market begins. Run them on made-up markets still to come.
+  forward:
+    name: Unit tests in a crash, a slide, a boom and with silent sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/forward-tests.js
+
   browser:
     name: Browser smoke test (every tab)
     # Pinned: Playwright 1.56.1 cannot install Chromium's dependencies on Ubuntu 26.04 (ubuntu-latest since 2026-11).

@@ -140,7 +140,7 @@
     items.push({ k: U.pct(mS.cagr, 1) + ' vs ' + U.pct(mP.cagr, 1),
       title: { zh: '半导体：收益更高，回撤也更深', en: 'Semis: higher return, deeper falls' },
       text: { zh: `${Core.iso(a)} 至今，SMH 年化 ${U.pct(mS.cagr, 1)}、标普500 ${U.pct(mP.cagr, 1)}；1 万美元分别变成 ${U.moneyShort(1e4 * S.SMH.v[e] / S.SMH.v[a])} 和 ${U.moneyShort(1e4 * S.SPX.v[e] / S.SPX.v[a])}。代价是最大回撤 ${U.pct(mS.mdd, 0)} 对 ${U.pct(mP.mdd, 0)}，波动率约为 ${(mS.vol / mP.vol).toFixed(1)} 倍。`, en: `Since ${Core.iso(a)}, SMH returned ${U.pct(mS.cagr, 1)} a year against ${U.pct(mP.cagr, 1)} for the S&P 500; $10k became ${U.moneyShort(1e4 * S.SMH.v[e] / S.SMH.v[a])} versus ${U.moneyShort(1e4 * S.SPX.v[e] / S.SPX.v[a])}. The price: a ${U.pct(mS.mdd, 0)} versus ${U.pct(mP.mdd, 0)} max drawdown and about ${(mS.vol / mP.vol).toFixed(1)}× the volatility.` },
-      go: () => { App.show('compare'); } });
+      go: () => { App.show('compare'); }, cta: { zh: '打开走势对比 →', en: 'Open Compare →' } });
     // F3 QQQ underwater
     const q = Core.metrics(S.QQQ.v, S.QQQ.s, Core.N - 1);
     items.push({ k: U.dur(Core.days[q.mddRecI] - Core.days[q.mddPeakI]),
@@ -167,7 +167,7 @@
     for (const it of items) {
       const el = h('article', { class: 'finding', id: it.id || null },
         h('div', { class: 'k' }, it.k), h('h4', null, L(it.title)), h('p', null, L(it.text)),
-        h('div', { class: 'go' }, h('button', { class: 'linkbtn', type: 'button', onclick: it.go }, I18N.lang === 'zh' ? '查看研究 →' : 'See the study →')));
+        h('div', { class: 'go' }, h('button', { class: 'linkbtn', type: 'button', onclick: it.go }, it.cta ? L(it.cta) : I18N.lang === 'zh' ? '查看研究 →' : 'See the study →')));
       container.appendChild(el);
     }
     // run schwab async
@@ -189,7 +189,7 @@
     const zh = I18N.lang === 'zh';
     if (kind === 'goal') {
       return h('article', { class: 'asset-card promo', style: { '--c': tk.s[3] } },
-        h('div', { class: 'top' }, h('span', { class: 'badge new' }, zh ? '新' : 'New'), h('span', { class: 'tk' }, t('nav.goal'))),
+        h('div', { class: 'top' }, h('span', { class: 'badge' }, zh ? '规划' : 'Plan'), h('span', { class: 'tk' }, t('nav.goal'))),
         h('div', { class: 'figrow' }, h('span', { class: 'fig' }, '50 / 75 / 90%'), h('span', { class: 'figcap' }, zh ? '想有这样的把握，每月要存多少？' : 'How much to save a month for this confidence?')),
         h('p', { class: 'small ink2' }, zh ? '输入现有资金、每月存款、每年递增和目标年龄，看长期持有 SPY 或 QQQ 各自达到目标的概率；可切换人民币视角；还会估算攒够之后每年能安心花多少。' : 'Enter savings, monthly saving, annual step-up and a target age to see the chance of reaching it by holding SPY or QQQ; switch to yuan if you like; and estimate how much you could safely spend each year afterwards.'),
         h('div', null, h('button', { class: 'btn small', type: 'button', onclick: () => App.show('goal') }, zh ? '开始规划 →' : 'Start planning →')));
@@ -197,7 +197,7 @@
     if (kind === 'chips') {
       const S = Core.S.MU; const m = Core.metrics(S.v, S.s, S.e); const rec = m.mddRecI >= 0 ? (Core.days[m.mddRecI] - Core.days[m.mddPeakI]) / 365.25 : NaN;
       return h('article', { class: 'asset-card promo', style: { '--c': U.assetColor('MU', tk) } },
-        h('div', { class: 'top' }, h('span', { class: 'badge new' }, zh ? '新' : 'New'), h('span', { class: 'tk' }, t('nav.chips'))),
+        h('div', { class: 'top' }, h('span', { class: 'badge' }, 'A–G'), h('span', { class: 'tk' }, t('nav.chips'))),
         h('div', { class: 'figrow' }, h('span', { class: 'fig' }, U.pct(m.mdd, 0)), h('span', { class: 'figcap' }, zh ? `美光 ${Core.iso(m.mddPeakI).slice(0, 4)}–${Core.iso(m.mddTroughI).slice(0, 4)} 年的跌幅${U.isNum(rec) ? `，${rec.toFixed(1)} 年后才回到前高` : ''}` : `Micron's fall in ${Core.iso(m.mddPeakI).slice(0, 4)}–${Core.iso(m.mddTroughI).slice(0, 4)}${U.isNum(rec) ? `, back to the high ${rec.toFixed(1)} years later` : ''}`)),
         h('p', { class: 'small ink2' }, zh ? '美光、西部数据、希捷、英伟达、AMD、博通、英特尔、应用材料、泛林、科磊：历次周期跌多深、多久修复、大跌后的前瞻收益与相关性；十只个股也已加入走势对比和回测实验室。' : 'Micron, Western Digital, Seagate, Nvidia, AMD, Broadcom, Intel, Applied Materials, Lam and KLA: how deep each cycle went, how long it took to heal, forward returns after big falls and correlations; all ten are also in Compare and the Lab.'),
         h('div', null, h('button', { class: 'btn small', type: 'button', onclick: () => App.show('chips') }, zh ? '查看专题 →' : 'Open the page →')));
@@ -214,7 +214,7 @@
     const a = Core.S.SOXL, x = Core.S.SOXLX;
     const m1 = Core.metrics(a.v, a.s, a.e), m2 = Core.metrics(x.v, x.s, x.e);
     return h('article', { class: 'asset-card promo', style: { '--c': U.assetColor('SOXL', tk) } },
-      h('div', { class: 'top' }, h('span', { class: 'badge' }, 'SOXL'), h('span', { class: 'tk' }, t('nav.soxl'))),
+      h('div', { class: 'top' }, h('span', { class: 'badge' }, 'S1–S8'), h('span', { class: 'tk' }, t('nav.soxl'))),
       h('div', { class: 'figrow' }, h('span', { class: 'fig' }, U.pct(m1.mdd, 0)), h('span', { class: 'figcap' }, zh ? 'SOXL 2010 年以来最大回撤' : 'SOXL max drawdown since 2010')),
       h('p', { class: 'small ink2' }, zh ? `2010 年上市以来年化 ${U.pct(m1.cagr, 1)}；但若从 2001 年开始（2010 年前为校准模拟），年化只有 ${U.pct(m2.cagr, 1)}、最大回撤 ${U.pct(m2.mdd, 1)}。3 倍到底是几倍、持有多久才安全、多少杠杆最划算？` : `${U.pct(m1.cagr, 1)} a year since its 2010 listing — yet from 2001 (calibrated simulation before 2010) just ${U.pct(m2.cagr, 1)} a year with a ${U.pct(m2.mdd, 1)} drawdown. What does “3×” really deliver, how long is safe, and how much leverage pays?`),
       h('div', null, h('button', { class: 'btn small', type: 'button', onclick: () => App.show('soxl') }, zh ? '查看专题 →' : 'Open the deep dive →')));
@@ -256,7 +256,6 @@
     );
     el.appendChild(hero);
     requestAnimationFrame(() => heroChart(chartEl, tk));
-    el.appendChild(h('div', { class: 'grid-2 promo-row' }, newCard('goal', tk), newCard('chips', tk), newCard('levcmp', tk), newCard('soxl', tk)));
     // count-up
     const target = Math.round(OV.real ? realEnd : trEnd);
     if (!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) && !OV._counted) {
@@ -271,6 +270,26 @@
       requestAnimationFrame(tick);
     }
 
+    // ---------- now: the bull/bear cycle, the snapshot, the events ----------
+    const now = regimeNow(); if (now) el.appendChild(now);
+    // Built from the daily data (prices, CPI, Treasury yields, WSTS chip sales, CAPE) and the hand-kept figures of
+    // data/manual.js, each with its own date; the hand-written table in facts.js is the fallback without them.
+    const snap = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.snapTitle')), h('span', { class: 'sub' }, t('ov.snapSub', { d: Core.asOf }))));
+    const rows = liveSnapshot() || FACTS.snapshot.map(r => ({ k: L(r.k), v: r.v, d: L(r.d), src: r.src }));
+    const tbl = h('table', { class: 'data' }, h('tbody', null, rows.map(r => h('tr', { class: r.stale ? 'rg-stale' : '' },
+      h('td', { style: { whiteSpace: 'normal', minWidth: '120px' } }, r.k),
+      h('td', { style: { fontWeight: 700 } }, r.v),
+      h('td', { style: { whiteSpace: 'normal', textAlign: 'left', color: 'var(--ink-2)', fontSize: '12.5px', minWidth: '220px' } }, r.d, ' ', r.src ? h('a', { href: r.src, target: '_blank', rel: 'noopener' }, t('source')) : null)))));
+    snap.appendChild(h('div', { class: 'table-wrap' }, tbl));
+    snap.appendChild(h('p', { class: 'note', style: { marginTop: '8px' } }, I18N.lang === 'zh'
+      ? '价格、CPI、联邦基金利率、国债收益率、全球芯片销售额和 CAPE 每天自动更新；远期市盈率是手工记录（日期见每行，过期的一行变灰）。不同机构的市盈率口径不可直接比较。更多读数见“牛熊”标签页。'
+      : 'Prices, CPI, the Fed funds range, Treasury yields, worldwide chip sales and CAPE update daily; forward P/Es are kept by hand (dated on each row; out-of-date rows are greyed). P/Es from different providers are not directly comparable. More readings on the Bull/Bear tab.'));
+    // newest first; the older ones folded away
+    const NEW = 9, item = ([d, txt]) => h('div', { class: 'tl-item' }, h('div', { class: 'tl-date' }, d), h('div', null, L(txt))), ev = FACTS.timeline.slice().reverse(), old = ev.slice(NEW);
+    const tl = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.eventsTitle')), h('span', { class: 'sub' }, t('ov.eventsLede'))),
+      h('div', { class: 'timeline' }, ev.slice(0, NEW).map(item)), old.length ? h('details', { class: 'tl-more' }, h('summary', null, t('ov.eventsMore', { n: old.length })), h('div', { class: 'timeline' }, old.map(item))) : null);
+    el.appendChild(h('div', { class: 'grid-2' }, snap, tl));
+
     // ---------- Asset cards ----------
     el.appendChild(h('div', { class: 'section-head' }, h('h2', null, t('ov.cardsTitle')), h('p', { class: 'lede' }, t('ov.cardsLede'))));
     const grid = h('div', { class: 'asset-grid' });
@@ -283,21 +302,57 @@
     el.appendChild(fwrap);
     findings(fwrap);
 
-    // ---------- Snapshot + timeline ----------
-    const snap = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.snapTitle'))));
-    const tbl = h('table', { class: 'data' }, h('tbody', null, FACTS.snapshot.map(r => h('tr', null,
-      h('td', { style: { whiteSpace: 'normal', minWidth: '120px' } }, L(r.k)),
-      h('td', { style: { fontWeight: 700 } }, r.v),
-      h('td', { style: { whiteSpace: 'normal', textAlign: 'left', color: 'var(--ink-2)', fontSize: '12.5px', minWidth: '220px' } }, L(r.d), ' ', h('a', { href: r.src, target: '_blank', rel: 'noopener' }, t('source')))))));
-    snap.appendChild(h('div', { class: 'table-wrap' }, tbl));
-    const stale = Core.asOf > FACTS.snapshotAsOf;
-    snap.appendChild(h('p', { class: 'note', style: { marginTop: '8px' } }, I18N.lang === 'zh'
-      ? '估值与宏观数据来自第三方，发布时点各不相同；不同机构的市盈率口径（远期/历史）不可直接比较。' + (stale ? `此表写于 ${FACTS.snapshotAsOf}；本站其他地方的价格、图表和统计每个交易日自动更新（数据截至 ${Core.asOf}）。` : '')
-      : 'Valuation and macro figures come from third parties with different release dates; forward and trailing P/Es from different providers are not directly comparable.' + (stale ? ` This table was written on ${FACTS.snapshotAsOf}; prices, charts and statistics elsewhere on the site are updated every trading day (data through ${Core.asOf}).` : '')));
-    const tl = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.eventsTitle')), h('span', { class: 'sub' }, t('ov.eventsLede'))),
-      h('div', { class: 'timeline' }, FACTS.timeline.map(([d, txt]) => h('div', { class: 'tl-item' }, h('div', { class: 'tl-date' }, d), h('div', null, L(txt))))));
-    el.appendChild(h('div', { class: 'grid-2' }, snap, tl));
+    // ---------- where to go next, in the menu's order ----------
+    el.appendChild(h('div', { class: 'section-head' }, h('h2', null, t('ov.goTitle')), h('p', { class: 'lede' }, t('ov.goLede'))));
+    el.appendChild(h('div', { class: 'grid-2 promo-row' }, newCard('soxl', tk), newCard('levcmp', tk), newCard('chips', tk), newCard('goal', tk)));
   };
+
+
+  // the three lights of the Bull/Bear tab (yield curve, bank lending, sentiment): how many are on, and what followed on the
+  // Nasdaq-100 below its 200-day average with as many on
+  function lamps(zh) {
+    const X = root.Regime.rel, T = X && X.lights('NDX'); if (!T || T.now < 0) return null; const r = T.below[T.now];
+    return h('p', { class: 'small', style: { marginTop: '10px' } }, zh ? `判断“跌破 200 日线之后还会不会再大跌”，最有用的三盏灯（收益率曲线倒挂过、银行收紧放贷、消费者信心大降）今天亮 ${T.now} 盏。纳指100 在 200 日线下方、亮 ${T.now} 盏的 ${r.n} 个月末里，之后一年再跌 20% 的有 ${r.hit} 个；三盏全亮时是 ${T.below[3].hit}/${T.below[3].n}。 ` : `Three lights say most about whether a fall below the 200-day average goes much further (a yield curve inverted of late, banks tightening lending, consumer sentiment well down): ${T.now} on today. Of ${r.n} month ends with the Nasdaq-100 below its average and ${T.now} on, ${r.hit} were followed by a further 20% fall within a year; with all three on, ${T.below[3].hit} of ${T.below[3].n}. `,
+      h('a', { href: '#regime', onclick: (e) => { e.preventDefault(); root.RegimeKit.openAt('links', 'rg-lights'); } }, zh ? '看依据 →' : 'See the evidence →'));
+  }
+  // where the three indices stand in the bull/bear cycle, by the Bull/Bear tab's definitions (null without its modules)
+  function regimeNow() {
+    const R = root.Regime, K = root.RegimeKit; if (!R || !R.ready || !K) return null;
+    const zh = I18N.lang === 'zh', rows = ['SPX', 'NDX', 'SOX'].map(k => [k, R.position(k), R.measures(k)]).filter(z => z[1]); if (!rows.length) return null;
+    const cell = (cap, x, sub) => h('div', null, h('span', null, cap), h('b', { class: U.signCls(x) }, U.pct(x, 1, true)), sub ? h('span', null, sub) : null);
+    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, t('ov.nowTitle')), h('span', { class: 'sub' }, t('ov.nowSub', { d: Core.asOf })), h('span', { class: 'spacer' }), h('button', { class: 'btn small', type: 'button', onclick: () => App.show('regime') }, zh ? '打开牛熊仪表盘 →' : 'Open the Bull/Bear tab →')),
+      h('div', { class: 'ov-now' }, rows.map(([k, P, x]) => h('div', { class: 'ov-ix' }, h('div', { class: 'ov-ix-h' }, h('b', null, K.nm(k)), h('span', { class: 'rg-phase p-' + P.phase }, L(K.PHASE[P.phase]))),
+        h('div', { class: 'ov-ix-n' }, cell(zh ? '距本轮高点' : 'From the cycle’s high', P.dd), cell(zh ? '本轮最深' : 'Deepest', P.mdd), cell(zh ? '从低点反弹' : 'Off the low', P.reb, P.phase === 'newbull' && P.top - P.reb > 0.005 ? (zh ? `最高到过 ${U.pct(P.top, 1, true)}` : `had been up ${U.pct(P.top, 1, true)}`) : null), cell(zh ? '对 200 日线' : 'Against the 200-day', x.v[x.e] / x.sma[x.e] - 1))))),
+      lamps(zh),
+      h('p', { class: 'note' }, zh ? '阶段按固定规则划分，不是预测：标普和纳指从高点跌 10% 为回调、20% 为熊市，费半为 15% 和 30%。历史上类似时刻之后怎样、哪些证据支持或反对“低点已过”，见“牛熊”页。' : 'Phases follow fixed rules and are not forecasts: 10% off the high is a correction and 20% a bear market for the S&P 500 and the Nasdaq-100, 15% and 30% for semiconductors. What followed at similar moments, and the evidence for and against the low being in, are on the Bull/Bear tab.'));
+  }
+
+  // the overview's market snapshot from the site's data and data/manual.js (null without the regime module)
+  function liveSnapshot() {
+    const R = root.Regime; if (!R || !R.ready) return null;
+    const zhL = I18N.lang === 'zh', rows = [], i = Core.N - 1;
+    const pctS = (x, sign) => U.pct(x, 1, sign);
+    const ytd = (v, e) => { let y0 = -1; for (const k of Core.yearEnds) if (k < e) y0 = k; return y0 >= 0 && isFinite(v[y0]) ? v[e] / v[y0] - 1 : NaN; };
+    const idxRow = (key, name, src) => {
+      const x = R.measures(key); if (!x) return;
+      let hi = x.s; for (let k = x.s; k <= x.e; k++) if (x.v[k] > x.v[hi]) hi = k;
+      const lv = key === 'SPX' ? Core.spxPrice[x.e] : x.v[x.e];
+      rows.push({ k: name, v: lv.toLocaleString('en-US', { maximumFractionDigits: lv > 1000 ? 2 : 2, minimumFractionDigits: 2 }),
+        d: zhL ? `${Core.iso(x.e)} 收盘；距 ${Core.iso(hi)} 历史高点 ${pctS(x.ddAll[x.e])}；年内 ${pctS(ytd(x.v, x.e), true)}` : `${Core.iso(x.e)} close; ${pctS(x.ddAll[x.e])} from the ${Core.iso(hi)} high; ${pctS(ytd(x.v, x.e), true)} this year`, src });
+    };
+    const man = (id, name) => { const m = R.man(id); if (!m) return; const age = R.ageDays(m.date); rows.push({ k: name, v: I18N.L(typeof m.value === 'object' ? m.value : { zh: m.value, en: m.value }), d: (m.check === 'auto' ? '' : zhL ? '手工记录，' : 'By hand, ') + m.date + (m.src ? (zhL ? '；' : '; ') + I18N.L(typeof m.src.name === 'object' ? m.src.name : { zh: m.src.name, en: m.src.name }) : '') + (m.check === 'single' ? (zhL ? '（单一来源）' : ' (one report)') : ''), src: m.src && m.src.url, stale: isFinite(age) && age > (m.stale || 45) }); };
+    idxRow('SPX', zhL ? '标普500' : 'S&P 500', 'https://finance.yahoo.com/quote/%5EGSPC');
+    idxRow('NDX', zhL ? '纳斯达克100' : 'Nasdaq-100', 'https://finance.yahoo.com/quote/%5ENDX');
+    idxRow('SOX', zhL ? '费城半导体指数' : 'PHLX Semiconductor (SOX)', 'https://finance.yahoo.com/quote/%5ESOX');
+    man('spxFwdPE', zhL ? '标普500 远期市盈率' : 'S&P 500 forward P/E');
+    const v = R.valuation(); if (v && isFinite(v.KC.v[i])) rows.push({ k: zhL ? 'Shiller 周期调整市盈率' : 'Shiller CAPE', v: v.KC.v[i].toFixed(1), d: (zhL ? `${R.mkIso(v.KC.mk[i])} 月值；超额 CAPE 收益率 ${U.pct(v.KE.v[i], 2)}；历史最高 44.2（1999-12）` : `${R.mkIso(v.KC.mk[i])}; excess CAPE yield ${U.pct(v.KE.v[i], 2)}; record 44.2 (1999-12)`), src: 'https://www.multpl.com/shiller-pe/table/by-month' });
+    man('ndxFwdPE', zhL ? '纳指100 远期市盈率' : 'Nasdaq-100 forward P/E');
+    man('fedFunds', zhL ? '联邦基金利率' : 'Fed funds target');
+    const cp = Core.cpiRaw; if (cp && cp.v.length > 12) { const n = cp.v.length - 1; const y = cp.v[n] / cp.v[n - 12] - 1; rows.push({ k: zhL ? '通胀（CPI 同比）' : 'Inflation (CPI y/y)', v: U.pct(y, 1), d: (zhL ? `${Core.cpiLastMonth}，CPI-U 未季调` : `${Core.cpiLastMonth}, CPI-U, not seasonally adjusted`), src: 'https://data.bls.gov/timeseries/CUUR0000SA0' }); }
+    const cl = R.REG && R.REG.curveLast; if (cl) rows.push({ k: zhL ? '10年期美债收益率' : '10-year Treasury', v: cl.y10.toFixed(2) + '%', d: (zhL ? `${cl.d}；3 个月 ${cl.y3m.toFixed(2)}%、2 年 ${cl.y2.toFixed(2)}%` : `${cl.d}; 3-month ${cl.y3m.toFixed(2)}%, 2-year ${cl.y2.toFixed(2)}%`) + (R.REG.realLast ? (zhL ? `；实际利率 ${R.REG.realLast.r10.toFixed(2)}%` : `; real ${R.REG.realLast.r10.toFixed(2)}%`) : ''), src: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve' });
+    const sl = R.semiLatest(); if (sl) rows.push({ k: zhL ? '全球半导体销售额（WSTS）' : 'Worldwide chip sales (WSTS)', v: zhL ? Math.round(sl.sales * 10).toLocaleString('en-US') + ' 亿美元' : '$' + sl.sales.toFixed(1) + 'B', d: zhL ? `${sl.m}，三个月均值；同比 ${U.pct(sl.yoy, 1, true)}` : `${sl.m}, three-month average; ${U.pct(sl.yoy, 1, true)} y/y`, src: 'https://www.wsts.org/67/Historical-Billings-Report' });
+    return rows.length >= 5 ? rows : null;
+  }
 
   App.register('overview', OV);
 })(window);

@@ -123,7 +123,8 @@
     let XS = null;
     const initXS = () => {
       const st = U.store.get(F.store, {}) || {}, launch = iso(LAUNCH());
-      // earlier versions shared one start for S1, S4 and S7 ('2001', '2010', '2015', ...) and had S3 choose all or actual data
+      // earlier versions shared one start for the history, the leverage and the approaches ('2001', '2010', '2015', ...) and had
+      // the holding-period odds choose all or actual data
       const fromOld = (k) => (k === '2001' ? null : /^(2015|2020|2022)$/.test(k || '') ? k + '-01-01' : launch);
       const sec = (o, def) => (o && typeof o === 'object' ? { from: o.from === null ? null : isoOk(o.from) ? o.from : def, to: isoOk(o.to) ? o.to : null } : { from: def, to: null });
       return {
@@ -273,7 +274,7 @@
       return section(F.sec + '-years', 'S2', { zh: '“3 倍”不是 3 倍：逐年对照', en: '“3×” is not 3×: year by year' }, { zh: `每个点是一个自然年；空心点为模拟年份（${K}* 对 ${xs0}），* 为年初至今`, en: `One point per calendar year; hollow = simulated (${K}* against ${xs0}), * = year to date` }, el, tw, h('details', null, h('summary', { class: 'linkbtn' }, zh() ? '展开逐年数据表' : 'Show the yearly table'), tblH));
     }
 
-    // ---------- S3: holding-period odds ----------
+    // ---------- S4: holding-period odds ----------
     function odds(tk) {
       const ctl = h('div', { class: 'controls' }); const el = h('div', { class: 'chart short' }); const tbl = h('div'); const tw = h('div');
       const HS = [[21, zh() ? '1个月' : '1 mo'], [63, zh() ? '3个月' : '3 mo'], [126, zh() ? '6个月' : '6 mo'], [252, zh() ? '1年' : '1 yr'], [504, zh() ? '2年' : '2 yrs'], [756, zh() ? '3年' : '3 yrs'], [1260, zh() ? '5年' : '5 yrs']];
@@ -314,10 +315,10 @@
           : `${spanTxt(a, e).replace(/^./, (c) => c.toUpperCase())}, ${what ? what.toLowerCase() : ''}buying on a random day and holding a year: ${K} lost money ${b(U.pct(y1.loss, 0))} of the time, with the worst 5% losing more than ${b(U.pct(-y1.p5, 0))}; only ${b(U.pct(y1.beat3, 0))} of windows delivered ≥ 3× ${xn}. ` + (y5.n ? `Over 5 years ${K} beat ${xn} in ${b(U.pct(y5.beat, 0))} of windows, yet the worst 5% was still ${U.pct(y5.p5, 0)}. ` : '') + 'The longer you hold, the more the result depends on the path rather than the direction — which is why regulators stress that leveraged ETFs are designed for single-day use.'));
       };
       requestAnimationFrame(draw);
-      return section(F.sec + '-odds', 'S3', { zh: '持有多久才“安全”？', en: 'How long is “long enough”?' }, { zh: '区间内每个交易日都作为起点，统计不同持有期的结果（持有期也必须在终点之前结束）', en: 'Every trading day in the range as a start, outcomes by holding period (each must also end by the end date)' }, ctl, el, tbl, tw);
+      return section(F.sec + '-odds', 'S4', { zh: '持有多久才“安全”？', en: 'How long is “long enough”?' }, { zh: '区间内每个交易日都作为起点，统计不同持有期的结果（持有期也必须在终点之前结束）', en: 'Every trading day in the range as a start, outcomes by holding period (each must also end by the end date)' }, ctl, el, tbl, tw);
     }
 
-    // ---------- S4: optimal leverage ----------
+    // ---------- S7: optimal leverage ----------
     function leverage(tk) {
       const ctl = h('div', { class: 'controls' }); const el = h('div', { class: 'chart' }); const tw = h('div');
       // each unit of leverage above 1 costs c / 2 a year, c being the calibrated cost of the 3× fund on this series
@@ -363,10 +364,10 @@
           : `${spanTxt(a, e).replace(/^./, (c) => c.toUpperCase())}, simulating daily-reset leverage on ${xn}'s daily returns (borrowing at the T-bill rate, plus half of ${K}'s calibrated cost per extra unit of leverage${costE} — so the 3× point is ${K}${sim ? '*' : ''} itself): CAGR peaks near ${b(best.l.toFixed(1) + '×')} (${U.pct(best.cagr, 1)}); 1× (${xn}) ${U.pct(r1.cagr, 1)}, 2× ${U.pct(r2.cagr, 1)}, 3× ${b(U.pct(r3.cagr, 1))}, with max drawdowns of ${pctDeep(r1.mdd)}, ${pctDeep(r2.mdd)} and ${b(pctDeep(r3.mdd))}. ` + (best.l >= 4 ? `The optimum sits at the right edge of the chart (4×): in this stretch more leverage was always better — something only hindsight can tell, with equally brutal drawdowns.` : best.l < 3 ? `3× sits to the right of the peak: beyond it, extra leverage only adds drawdown and lowers long-run growth — the mathematics of volatility drag (the Kelly criterion).` : `In this unusually smooth stretch the optimum is 3× or more — but only in hindsight, and with equally brutal drawdowns.`) + ` Try other start dates: the optimum swings widely (only ${simBest.l.toFixed(1)}× from ${simYear(K)} to date), and 3× is too much for most of them.`));
       };
       requestAnimationFrame(draw);
-      return section(F.sec + '-lev', 'S4', { zh: '多少倍杠杆最划算？', en: 'How much leverage actually pays?' }, { zh: `在 ${F.etf}${UND() !== F.etf ? `（模拟段为 ${U.assetName(UND(), true)}）` : ''} 上模拟 0–4 倍每日重置杠杆`, en: `Simulating 0–4× daily-reset leverage on ${F.etf}${UND() !== F.etf ? ` (${U.assetName(UND(), true)} in the simulated years)` : ''}` }, ctl, el, tw);
+      return section(F.sec + '-lev', 'S7', { zh: '多少倍杠杆最划算？', en: 'How much leverage actually pays?' }, { zh: `在 ${F.etf}${UND() !== F.etf ? `（模拟段为 ${U.assetName(UND(), true)}）` : ''} 上模拟 0–4 倍每日重置杠杆`, en: `Simulating 0–4× daily-reset leverage on ${F.etf}${UND() !== F.etf ? ` (${U.assetName(UND(), true)} in the simulated years)` : ''}` }, ctl, el, tw);
     }
 
-    // ---------- S5: drawdown episodes ----------
+    // ---------- S3: drawdown episodes ----------
     function episodes(tk) {
       const e = Core.N - 1; const X = Core.S[UND()].v, XS0 = Core.S[KX], R = Core.S[K], xs0 = UND() !== F.etf ? U.assetName(UND(), true) : F.etf;
       const simEps = Core.drawdownEpisodes(XS0.v, XS0.s, LAUNCH(), 0.4).map(p => Object.assign({}, p, { sim: true, open: p.recI < 0 }));
@@ -381,7 +382,7 @@
       const real = rows.filter(x => !x.sim), mr = Core.metrics(R.v, R.s, e), ms = Core.metrics(XS0.v, XS0.s, LAUNCH());
       const xsMin = Math.min(...real.map(x => -x.xs)), xsMax = Math.max(...real.map(x => -x.xs)), slMin = Math.min(...real.map(x => -x.p.depth)), slMax = Math.max(...real.map(x => -x.p.depth));
       const ry = Core.year[LAUNCH()], sy = simYear(K);
-      return section(F.sec + '-dd', 'S5', { zh: '回撤：跌一半是家常便饭', en: 'Drawdowns: halving is routine' }, { zh: `${K} 所有 ≥ 40% 的回撤（* 为模拟段${xs0 !== F.etf ? `，同期一栏为 ${xs0}` : ''}；${ry} 年起单独按真实价格计算）`, en: `Every ${K} drawdown of 40%+ (* = simulated era${xs0 !== F.etf ? `, against ${xs0}` : ''}; from ${ry} measured on real prices alone)` }, tbl,
+      return section(F.sec + '-dd', 'S3', { zh: '回撤：跌一半是家常便饭', en: 'Drawdowns: halving is routine' }, { zh: `${K} 所有 ≥ 40% 的回撤（* 为模拟段${xs0 !== F.etf ? `，同期一栏为 ${xs0}` : ''}；${ry} 年起单独按真实价格计算）`, en: `Every ${K} drawdown of 40%+ (* = simulated era${xs0 !== F.etf ? `, against ${xs0}` : ''}; from ${ry} measured on real prices alone)` }, tbl,
         take(zh()
           ? `${ry} 年以来的真实 ${K} 共有 ${b(real.length + ' 次')} ≥ 40% 的回撤；有 ${b(U.pct(under / n, 0))} 的交易日处在“比历史高点低一半以上”的状态。这些回撤期间 ${F.etf} 只跌了 ${U.pct(xsMin, 0)}–${U.pct(xsMax, 0)}，${K} 却跌了 ${b(U.pct(slMin, 0) + '–' + U.pct(slMax, 0))}；从 ${U.pct(mr.mdd, 0)} 回本需要上涨 ${U.pct(1 / (1 + mr.mdd) - 1, 0)}。含模拟段的 ${sy}–${ry} 年，${K}* 最深跌了 ${b(U.pct(ms.mdd, 2))}（${iso(ms.mddPeakI).slice(0, 7)} → ${iso(ms.mddTroughI).slice(0, 7)}），相当于“清零”。`
           : `Real ${K} has had ${b(String(real.length))} drawdowns of 40% or more since ${ry}, and spent ${b(U.pct(under / n, 0))} of all trading days more than 50% below its high. In those episodes ${F.etf} fell only ${U.pct(xsMin, 0)}–${U.pct(xsMax, 0)} while ${K} fell ${b(U.pct(slMin, 0) + '–' + U.pct(slMax, 0))}; recovering from ${U.pct(mr.mdd, 0)} requires a ${U.pct(1 / (1 + mr.mdd) - 1, 0)} gain. In the simulated ${sy}–${ry} years ${K}* fell as far as ${b(U.pct(ms.mdd, 2))} (${iso(ms.mddPeakI).slice(0, 7)} → ${iso(ms.mddTroughI).slice(0, 7)}) — effectively wiped out.`));
@@ -909,7 +910,7 @@
       return sec;
     }
 
-    // ---------- S7: ways to use the fund (strategy panel) ----------
+    // ---------- S8: ways to use the fund (strategy panel) ----------
     // what each of the eight approaches does: a line for the hover tip and the full description
     function stratDoc(q) {
       const E = F.etf, Z = zh(), list = F.smc.map(k => SIMK[k.replace(/X$/, '')] === k ? k.slice(0, -1) : k).join(Z ? '、' : ', ');
@@ -983,10 +984,10 @@
       };
       ctl2.appendChild(U.ctl(zh() ? '资金' : 'Money', U.seg(F.pre + 'sxMode', [['lump', zh() ? '一次 $10 万' : '$100k once'], ['dca', zh() ? '每月 $1,000' : '$1,000 a month']], XS.mode, (v) => { XS.mode = v; save(); queue([draw]); })));
       queue([draw]);
-      return section(F.sec + '-strat', 'S7', { zh: `如果一定要用 ${K}：8 种用法对比`, en: `If you must use ${K}: eight approaches` }, { zh: '同一起点、5 个基点成本、信号滞后 1 天；起点和终点可以自己设', en: 'Same start, 5 bp costs, 1-day signal delay; set the start and end yourself' }, ctl, ctl2, out);
+      return section(F.sec + '-strat', 'S8', { zh: `如果一定要用 ${K}：8 种用法对比`, en: `If you must use ${K}: eight approaches` }, { zh: '同一起点、5 个基点成本、信号滞后 1 天；起点和终点可以自己设', en: 'Same start, 5 bp costs, 1-day signal delay; set the start and end yourself' }, ctl, ctl2, out);
     }
 
-    // ---------- S8: entry luck ----------
+    // ---------- S5: entry luck ----------
     function luck(tk) {
       const ctl = h('div', { class: 'controls' }); const el = h('div', { class: 'chart short' }); const tw = h('div');
       const draw = () => {
@@ -1018,7 +1019,7 @@
       };
       ctl.appendChild(U.ctl(zh() ? '持有年数' : 'Holding years', U.seg(F.pre + 'sxHz', [[3, zh() ? '3 年' : '3 yrs'], [5, zh() ? '5 年' : '5 yrs'], [10, zh() ? '10 年' : '10 yrs']], XS.hz, (v) => { XS.hz = +v; save(); draw(); })));
       requestAnimationFrame(draw);
-      return section(F.sec + '-luck', 'S8', { zh: '进场时点的运气', en: 'The luck of the entry date' }, { zh: '按每个月初作为起点的 N 年年化收益（阴影为模拟段）', en: 'N-year annualized return by monthly start date (shaded = simulated)' }, ctl, el, tw);
+      return section(F.sec + '-luck', 'S5', { zh: '进场时点的运气', en: 'The luck of the entry date' }, { zh: '按每个月初作为起点的 N 年年化收益（阴影为模拟段）', en: 'N-year annualized return by monthly start date (shaded = simulated)' }, ctl, el, tw);
     }
 
     // ---------- render ----------
@@ -1031,16 +1032,17 @@
         : (zh() ? `TQQQ 是规模最大的杠杆 ETF 之一：2010 年上市以来年化 ${U.pct(m.cagr, 1)}，但 ${Core.year[m.mddPeakI]}–${Core.year[m.mddTroughI]} 年也跌掉了 ${U.pct(-m.mdd, 0)}。本页用真实数据（2010 年起）和经过校准的模拟数据（${simYear(K)} 年起，包括科网泡沫破裂），回答：3 倍到底是几倍？持有多久才安全？多少杠杆最划算？如果一定要用，怎么用？`
           : `TQQQ is one of the largest leveraged ETFs: ${U.pct(m.cagr, 1)} a year since its 2010 listing, yet it lost ${U.pct(-m.mdd, 0)} in ${Core.year[m.mddPeakI]}–${Core.year[m.mddTroughI]}. Using real data (from 2010) and a calibrated simulation (from ${simYear(K)}, through the dot-com bust), this page asks: what does “3×” really deliver, how long is long enough, how much leverage pays, and if you must use it, how?`);
       el.appendChild(h('div', { class: 'section-head' }, h('div', { class: 'eyebrow' }, I18N.t('asOf', { d: Core.asOf })), h('h2', null, L(F.title)), h('p', { class: 'lede' }, lede)));
-      el.appendChild(h('div', { class: 'chips toc' }, [['hist', zh() ? 'S1 全部历史' : 'S1 History'], ['years', zh() ? 'S2 逐年对照' : 'S2 Years'], ['odds', zh() ? 'S3 持有期' : 'S3 Holding'], ['lev', zh() ? 'S4 最优杠杆' : 'S4 Leverage'], ['dd', zh() ? 'S5 回撤' : 'S5 Drawdowns'], ['dip', zh() ? 'S6 跌后收益' : 'S6 After a fall'], ['strat', zh() ? 'S7 用法对比' : 'S7 Approaches'], ['luck', zh() ? 'S8 时点运气' : 'S8 Luck']].map(([id, lab]) => h('button', { type: 'button', class: 'chip', onclick: () => { const x = document.getElementById(F.sec + '-' + id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, lab))));
+      el.appendChild(h('div', { class: 'chips toc' }, [['hist', zh() ? 'S1 全部历史' : 'S1 History'], ['years', zh() ? 'S2 逐年对照' : 'S2 Years'], ['dd', zh() ? 'S3 回撤' : 'S3 Drawdowns'], ['odds', zh() ? 'S4 持有期' : 'S4 Holding'], ['luck', zh() ? 'S5 时点运气' : 'S5 Luck'], ['dip', zh() ? 'S6 跌后收益' : 'S6 After a fall'], ['lev', zh() ? 'S7 最优杠杆' : 'S7 Leverage'], ['strat', zh() ? 'S8 用法对比' : 'S8 Approaches']].map(([id, lab]) => h('button', { type: 'button', class: 'chip', onclick: () => { const x = document.getElementById(F.sec + '-' + id); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, lab))));
       el.appendChild(header(tk));
       el.appendChild(history(tk));
+      // what it is (history, years, drawdowns), when (holding, entry, after a fall), how much and how (leverage, approaches)
       el.appendChild(years(tk));
-      el.appendChild(odds(tk));
-      el.appendChild(leverage(tk));
       el.appendChild(episodes(tk));
-      el.appendChild(dips(tk));
-      el.appendChild(strategies(tk));
+      el.appendChild(odds(tk));
       el.appendChild(luck(tk));
+      el.appendChild(dips(tk));
+      el.appendChild(leverage(tk));
+      el.appendChild(strategies(tk));
       el.appendChild(h('div', { class: 'callout warn' }, zh() ? `提醒：${K} 的招募说明书明确写明它追求的是“单日” 3 倍收益，持有超过一天的收益可能与 3 倍相差很大，并可能在短时间内损失大部分本金。美国 SEC 与 FINRA 均发布过杠杆 ETF 投资者警示。本页为教育研究，不构成投资建议。` : `Reminder: ${K}'s prospectus states that it seeks 3× the index return for a single day; returns over longer periods can differ greatly from 3× and most of the investment can be lost quickly. The SEC and FINRA have both issued investor alerts on leveraged ETFs. Educational research only, not investment advice.`));
     };
     V.onShow = function () { setTimeout(U.resizeAll, 20); };

@@ -31,11 +31,16 @@
         h('tbody', null, rows.map(([lab, off, mine]) => h('tr', null, h('td', null, lab), h('td', null, U.pct(off, 2)), h('td', null, U.pct(mine, 2)), h('td', { class: 'muted' }, U.isNum(mine) ? ((mine - off) * 100).toFixed(2) + ' pp' : '—')))))));
   }
 
+  // the latest close, from the daily data
+  const live = (f) => {
+    const px = f.kind === 'index' ? Core.spxPrice[Core.N - 1] : Core.lastPx && Core.lastPx[f.key]; if (!U.isNum(px)) return [];
+    return [[{ zh: '最近收盘', en: 'Latest close' }, (f.kind === 'index' ? '' : '$') + px.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), { zh: Core.asOf + '，每天更新', en: Core.asOf + ', updated daily' }]];
+  };
   function fundCard(f, tk) {
     const col = U.assetColor(f.key, tk);
     const card = h('section', { class: 'card fund', id: 'fund-' + f.key },
       h('div', { class: 'fund-top' }, h('span', { style: { width: '12px', height: '12px', borderRadius: '3px', background: col, display: 'inline-block' } }), h('span', { class: 'tk' }, f.ticker), h('span', { class: 'ink2' }, L(f.name)), h('span', { class: 'badge' }, f.kind === 'index' ? t('kind.index') : t('kind.etf'))),
-      h('div', { class: 'facts' }, f.facts.map(([k, v, note]) => h('div', null, h('span', null, L(k)), h('b', { class: L(v).length > 22 ? 'long' : null }, L(v)), note ? h('em', null, L(note)) : null))));
+      h('div', { class: 'facts' }, live(f).concat(f.facts).map(([k, v, note]) => h('div', null, h('span', null, L(k)), h('b', { class: L(v).length > 22 ? 'long' : null }, L(v)), note ? h('em', null, L(note)) : null))));
     if (f.top10) {
       const mx = Math.max(...f.top10.map(x => x[1]));
       card.appendChild(h('div', null, h('h4', { style: { fontFamily: 'var(--font-body)', fontSize: '13.5px', margin: '4px 0 6px' } }, (zh() ? '前十大持仓（' : 'Top 10 holdings (') + L(f.topAsOf) + (zh() ? '）' : ')')),
@@ -62,7 +67,7 @@
       })))));
     el.appendChild(h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, zh() ? '一表看懂' : 'At a glance')), h('div', { class: 'table-wrap' }, tbl),
       h('p', { class: 'note', style: { marginTop: '8px' } }, zh() ? '各发行商的市盈率口径不同（SPY 为远期、SOXX 为历史），不可直接比较。规模与持仓日期见各卡片。' : 'Issuers define P/E differently (SPY forward, SOXX trailing), so do not compare them directly. Dates for assets and holdings are on each card.')));
-    el.appendChild(h('div', { class: 'callout' }, zh() ? 'SMH 与 SOXX 怎么选？两者都跟踪美国上市的半导体龙头，但 SMH 按市值集中（英伟达 ~19%、台积电 ~9%、可持有 ADR），SOXX 对单股设上限、更均匀（30 只）。VGT 与 QQQ 的区别：VGT 只含 GICS“信息技术”（不含谷歌、Meta、亚马逊），但覆盖中小盘；QQQ 是纳斯达克上市的 100 家最大非金融公司，跨行业。' : 'SMH or SOXX? Both hold US-listed chip leaders, but SMH is cap-concentrated (NVIDIA ~19%, TSMC ~9%, ADRs allowed) while SOXX caps single names and spreads across 30. VGT vs QQQ: VGT holds only GICS Information Technology (no Alphabet, Meta or Amazon) but reaches into mid and small caps; QQQ holds the 100 largest non-financial Nasdaq companies across sectors.'));
+    el.appendChild(h('div', { class: 'callout' }, zh() ? 'SMH 与 SOXX 怎么选？两者都跟踪美国上市的半导体龙头，但 SMH 按市值集中（英伟达约 16%–19%、台积电 ~9%、可持有 ADR），SOXX 对单股设上限、更均匀（30 只）。VGT 与 QQQ 的区别：VGT 只含 GICS“信息技术”（不含谷歌、Meta、亚马逊），但覆盖中小盘；QQQ 是纳斯达克上市的 100 家最大非金融公司，跨行业。' : 'SMH or SOXX? Both hold US-listed chip leaders, but SMH is cap-concentrated (NVIDIA about 16–19%, TSMC ~9%, ADRs allowed) while SOXX caps single names and spreads across 30. VGT vs QQQ: VGT holds only GICS Information Technology (no Alphabet, Meta or Amazon) but reaches into mid and small caps; QQQ holds the 100 largest non-financial Nasdaq companies across sectors.'));
     el.appendChild(h('div', { class: 'callout warn' }, zh() ? 'SOXL 不是“更快的 SOXX”：它每天重置 3 倍敞口，持有超过一天后，收益取决于路径。单边上涨时可能超过 3 倍，震荡时会快速损耗。详见「SOXL 专题」。' : 'SOXL is not a “faster SOXX”: it resets 3× exposure every day, so beyond one day its return depends on the path — it can beat 3× in a steady rally and bleed fast in choppy markets. See the SOXL Deep Dive.'));
     for (const f of FACTS.funds) el.appendChild(fundCard(f, tk));
   };

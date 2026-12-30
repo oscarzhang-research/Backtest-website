@@ -19,7 +19,7 @@
     ishares: 'https://www.ishares.com/us/products/239705/ishares-phlx-semiconductor-etf',
     soxxIndexChange: 'https://www.sec.gov/Archives/edgar/data/1100663/000119312521126827/d82642d497.htm',
     soxx2010: 'https://www.nbcnews.com/news/amp/wbna39627983',
-    soxxSplit2026: 'https://www.sec.gov/Archives/edgar/data/1100663/000119312526361162/d133118d497.htm',
+    soxxSplit2026: 'https://www.sec.gov/Archives/edgar/data/0001100663/000119312526430480/d156277d497.htm',
     iceRename: 'https://www.ice.com/publicdocs/ice/notifications/adhoc/110000725074/ICEBIO_ICESEMI_Index_Name_Changes_20231013.pdf',
     vanguard: 'https://investor.vanguard.com/investment-products/etfs/profile/vgt',
     vanguardSplit: 'https://corporate.vanguard.com/content/corporatesite/us/en/corp/who-we-are/pressroom/press-release-vanguard-announces-share-splits-for-five-equity-index-etfs-032426.html',
@@ -29,6 +29,7 @@
     spHist: 'https://www.spglobal.com/spdji/en/research-insights/index-literacy/the-sp-500-and-the-dow/',
     ndxMeth: 'https://indexes.nasdaq.com/docs/Methodology_NDX.pdf',
     ndx2026: 'https://indexes.nasdaqomx.com/docs/2026_NDX_Changes_FAQ.pdf',
+    ndxDec2026: 'https://www.morningstar.com/news/globe-newswire/9894784/nasdaq-announces-annual-reconstitution-of-the-nasdaq-100-index',
     ndx40: 'https://www.nasdaq.com/newsroom/celebrating-40-year-rise-nasdaq-100-index',
     soxFS: 'https://indexes.nasdaqomx.com/docs/FS_SOX.pdf',
     factset: 'https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_092526.pdf',
@@ -69,7 +70,7 @@
         [{ zh: '纳入门槛', en: 'Eligibility' }, { zh: '美国注册；市值 ≥ 227亿美元；最近一季及近四季合计 GAAP 盈利为正；流动性', en: 'US domicile; market cap ≥ $22.7B; positive GAAP earnings (latest quarter and trailing four); liquidity' }, { zh: '方法论 2026-07', en: 'Methodology, July 2026' }],
         [{ zh: '再平衡', en: 'Rebalance' }, { zh: '每季（3/6/9/12 月第三个周五）', en: 'Quarterly (3rd Friday of Mar/Jun/Sep/Dec)' }, ''],
         [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '38.9%', { zh: 'SPY，2026-09-25', en: 'SPY, 2026-09-25' }],
-        [{ zh: '远期市盈率', en: 'Forward P/E' }, '19.2', { zh: 'FactSet，2026-09-25（5年均值19.8，10年均值19.0）', en: 'FactSet, 2026-09-25 (5y avg 19.8, 10y avg 19.0)' }],
+        [{ zh: '远期市盈率', en: 'Forward P/E' }, '16.6', { zh: 'FactSet，2026-12-11（5年均值19.7，10年均值19.1）', en: 'FactSet, 2026-12-11 (5y avg 19.7, 10y avg 19.1)' }],
       ],
       top10: [['NVDA', 8.16], ['AAPL', 7.46], ['MSFT', 5.74], ['AMZN', 3.67], ['GOOGL', 3.02], ['AVGO', 2.52], ['META', 2.48], ['GOOG', 2.43], ['MU', 1.83], ['TSLA', 1.57]],
       topAsOf: { zh: 'SPY 持仓，2026-09-25', en: 'SPY holdings, 2026-09-25' },
@@ -85,12 +86,13 @@
       facts: [
         [{ zh: '成立日', en: 'Inception' }, '1999-03-10', { zh: 'QQQM：2020-10-13', en: 'QQQM: 2020-10-13' }],
         [{ zh: '费率', en: 'Expense ratio' }, '0.18%', { zh: '2025-12-22 起（此前 0.20%）；QQQM 0.15%', en: 'Since 2025-12-22 (was 0.20%); QQQM 0.15%' }],
-        [{ zh: '规模', en: 'Assets' }, '$489.8B', { zh: '2026-08 月末（Invesco）', en: 'End-Aug 2026 (Invesco)' }],
+        [{ zh: '规模', en: 'Assets' }, '$487.6B', { zh: '2026-10-28（Pensions & Investments）', en: '2026-10-28 (Pensions & Investments)' }],
         [{ zh: '持仓', en: 'Holdings' }, '~101', { zh: '股票约101只（含现金与期货共106项），2026-09-25', en: '~101 stocks (106 lines incl. cash & futures), 2026-09-25' }],
         [{ zh: '指数', en: 'Index' }, { zh: '纳斯达克100（1985-01-31 发布，基点 250，1994 年初减半为 125）', en: 'Nasdaq-100 (launched 1985-01-31 at 250; halved to 125 at start of 1994)' }, ''],
         [{ zh: '加权方式', en: 'Weighting' }, { zh: '修正市值加权：季度——单股超24%压到20%；>4.5%的股票合计≥48%时压到40%；年度重构——单股≤14%、前五≤38.5%', en: 'Modified cap: quarterly — any >24% cut to 20%; names >4.5% capped to 40% combined if they reach 48%; annual — single ≤14%, top five ≤38.5%' }, ''],
         [{ zh: '结构', en: 'Structure' }, { zh: '2025-12-22 由单位投资信托（UIT）转为开放式ETF，可证券借贷与使用期货', en: 'Converted from a unit investment trust to an open-end ETF on 2025-12-22 (can lend securities and use futures)' }, ''],
         [{ zh: '拆股', en: 'Splits' }, '2:1 (2000-03)', { zh: '2004–2011 年代码曾为 QQQQ', en: 'Ticker was QQQQ 2004–2011' }],
+        [{ zh: '最近一次年度调整', en: 'Latest annual changes' }, { zh: '2026-12-21 生效', en: 'Effective 2026-12-21' }, { zh: '纳入 Anthropic、通用汽车、希尔顿、金佰利、Medline；移出 Alnylam、CoreWeave、DexCom、Microchip、Old Dominion', en: 'In: Anthropic, General Motors, Hilton, Kimberly-Clark, Medline; out: Alnylam, CoreWeave, DexCom, Microchip, Old Dominion' }],
         [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '47.0%', { zh: '2026-09-25；SpaceX 自 2026-07-07 纳入，居第12位', en: '2026-09-25; SpaceX added 2026-07-07, #12' }],
         [{ zh: '市盈率 / 市净率', en: 'P/E · P/B' }, '34.5 · 10.2', { zh: 'QQQM 同组合，2026-06-30', en: 'QQQM (same portfolio), 2026-06-30' }],
       ],
@@ -100,7 +102,7 @@
         { zh: '本站“纳指100”日频序列使用 QQQ 的全收益（含 0.18–0.20% 费率），起点 1999-03-10。指数 1985–1998 的历史用年度数据展示（见深度研究）。', en: 'The site\'s daily Nasdaq-100 series is QQQ total return (net of its 0.18–0.20% fee) from 1999-03-10. Index history for 1985–1998 is shown with annual data (see Research).' },
         { zh: '纳指100 排除金融股，科技与通信占比高，因此在 2000–2002 年科网泡沫破裂中跌幅超过 80%。', en: 'The Nasdaq-100 excludes financials and is dominated by tech and communications, which is why it fell more than 80% in the 2000–2002 bust.' },
       ],
-      links: [['Nasdaq-100 methodology', F.sources.ndxMeth], ['2026 NDX changes', F.sources.ndx2026], ['QQQ modernization vote', F.sources.invescoConv]],
+      links: [['Nasdaq-100 methodology', F.sources.ndxMeth], ['2026 NDX changes', F.sources.ndx2026], ['December 2026 reconstitution (Nasdaq)', F.sources.ndxDec2026], ['QQQ modernization vote', F.sources.invescoConv]],
     },
     {
       key: 'SMH', ticker: 'SMH', kind: 'etf',
@@ -108,7 +110,7 @@
       facts: [
         [{ zh: '成立日', en: 'Inception' }, '2011-12-20', { zh: '前身：美林半导体 HOLDRS 信托（2000-05-04 发行，代码同为 SMH），2011-12-20 以 1:1 换为现ETF', en: 'Predecessor: Merrill Lynch Semiconductor HOLDRS (issued 2000-05-04, also ticker SMH), exchanged 1:1 on 2011-12-20' }],
         [{ zh: '费率', en: 'Expense ratio' }, '0.35%', { zh: '2026-08-31 事实表', en: 'Fact sheet, 2026-08-31' }],
-        [{ zh: '规模', en: 'Assets' }, '$74.6B', { zh: '2026-09-25', en: '2026-09-25' }],
+        [{ zh: '规模', en: 'Assets' }, '$52.8B', { zh: '2026-12-10（VanEck）；9 月 25 日为 746 亿', en: '2026-12-10 (VanEck); $74.6B on 2026-09-25' }],
         [{ zh: '持仓', en: 'Holdings' }, '25', { zh: '另加现金', en: 'plus cash' }],
         [{ zh: '指数', en: 'Index' }, { zh: 'MVIS 美国上市半导体25指数（2011-08-12 发布，此前为回测）', en: 'MVIS US Listed Semiconductor 25 (launched 2011-08-12; earlier values back-tested)' }, ''],
         [{ zh: '入选规则', en: 'Eligibility' }, { zh: '美国上市（含 TSM、ASML 等 ADR）；半导体收入≥50%；按规模选前25，前10 必选', en: 'US-listed (incl. ADRs such as TSM, ASML); ≥50% semiconductor revenue; top 25 by size, top 10 always in' }, ''],
@@ -116,14 +118,14 @@
         [{ zh: '股息率', en: 'Yield' }, '0.18%', { zh: '分配收益率，2026-09-25（SEC 30日 0.15%）', en: 'Distribution yield, 2026-09-25 (30-day SEC 0.15%)' }],
         [{ zh: '市盈率 / 市净率', en: 'P/E · P/B' }, '37.2 · 11.1', { zh: '2026-08-31', en: '2026-08-31' }],
         [{ zh: '拆股', en: 'Splits' }, '2:1 (2023-05-05)', ''],
-        [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '67.2%', { zh: '英伟达单只 19.1%', en: 'NVIDIA alone 19.1%' }],
+        [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '67.2%', { zh: '2026-09-25，英伟达单只 19.1%；12 月 10 日英伟达约 15.7%', en: '2026-09-25, NVIDIA alone 19.1%; about 15.7% on Dec 10' }],
       ],
       top10: [['NVDA', 19.14], ['TSM', 9.15], ['AMD', 5.75], ['AVGO', 5.23], ['MU', 5.01], ['INTC', 4.94], ['SK hynix', 4.59], ['TXN', 4.54], ['MRVL', 4.44], ['AMAT', 4.42]],
       topAsOf: { zh: '2026-09-25', en: '2026-09-25' },
       official: { asOf: '2026-08-31', basis: { zh: '市价', en: 'market price' }, r: [['1Y', 92.33], ['3Y', 53.41], ['5Y', 33.47], ['10Y', 33.84], [{ zh: '成立以来(2011-12-20)', en: 'Since 2011-12-20' }, 29.28]] },
       notes: [
         { zh: '本站 SMH 日频数据起于 2006-09-29；2011-12-20 之前为 HOLDRS 前身产品（结构不同：固定一篮子、按 100 份整手交易）。如需只看现ETF，请把起点设在 2011-12-20 之后。', en: 'The site\'s daily SMH data begins 2006-09-29; before 2011-12-20 it is the HOLDRS predecessor (a fixed basket traded in 100-receipt lots). To study the current ETF only, start after 2011-12-20.' },
-        { zh: '与 SOXX 相比，SMH 对龙头更集中（英伟达约19%、台积电约9%），且可以持有 ADR。', en: 'Compared with SOXX, SMH is more concentrated in leaders (NVIDIA ~19%, TSMC ~9%) and can hold ADRs.' },
+        { zh: '与 SOXX 相比，SMH 对龙头更集中（英伟达约 16%–19%、台积电约 9%），且可以持有 ADR。', en: 'Compared with SOXX, SMH is more concentrated in leaders (NVIDIA about 16–19%, TSMC ~9%) and can hold ADRs.' },
       ],
       links: [['VanEck SMH', F.sources.vaneck], ['Index guide', F.sources.mvisGuide], ['HOLDRS exchange offer (SEC)', F.sources.holdrs], ['2023 split', F.sources.vaneckSplit]],
     },
@@ -139,7 +141,7 @@
         [{ zh: '加权方式', en: 'Weighting' }, { zh: '修正市值加权，设单股上限（2021 年文件：前五 8%、其余 4%）；当前上限未能核实（英特尔 9.7%）', en: 'Modified cap with limits (2021 filing: top five 8%, others 4%); current caps unverified (Intel 9.7%)' }, ''],
         [{ zh: '股息率', en: 'Yield' }, '0.29%', { zh: '近12月，2026-08-31（SEC 30日 0.21%）', en: 'Trailing 12m, 2026-08-31 (30-day SEC 0.21%)' }],
         [{ zh: '市盈率 / 市净率', en: 'P/E · P/B' }, '68.0 · 11.8', { zh: '2026-09-25（历史市盈率）', en: '2026-09-25 (trailing)' }],
-        [{ zh: '拆股', en: 'Splits' }, '3:1 (2024-03-07)', { zh: '另一次 3:1 拆股将于 2026-11-05 生效', en: 'Another 3:1 split takes effect 2026-11-05' }],
+        [{ zh: '拆股', en: 'Splits' }, '3:1 (2024-03-07) · 3:1 (2026-11-05)', ''],
         [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '61.2%', ''],
       ],
       top10: [['INTC', 9.74], ['AMD', 9.49], ['MU', 8.00], ['NVDA', 7.22], ['AVGO', 6.75], ['MRVL', 4.38], ['QCOM', 4.20], ['ADI', 3.85], ['KLAC', 3.79], ['TXN', 3.78]],
@@ -179,7 +181,7 @@
       facts: [
         [{ zh: '成立日', en: 'Inception' }, '1993-01-22', { zh: '1993-01-29 在 AMEX 首日交易；本站数据自 1995-01-03', en: 'First traded 1993-01-29 on AMEX; site data from 1995-01-03' }],
         [{ zh: '费率', en: 'Expense ratio' }, '0.0945%', ''],
-        [{ zh: '规模', en: 'Assets' }, '$814.4B', { zh: '2026-09-28', en: '2026-09-28' }],
+        [{ zh: '规模', en: 'Assets' }, '$782.8B', { zh: '2026-12-23（道富）', en: '2026-12-23 (State Street)' }],
         [{ zh: '持仓', en: 'Holdings' }, '504', { zh: '2026-09-25', en: '2026-09-25' }],
         [{ zh: '结构', en: 'Structure' }, { zh: '单位投资信托：不能借出证券、股息在派发前以现金持有；2026-01-26 更名', en: 'Unit investment trust: no securities lending, dividends held in cash until paid; renamed 2026-01-26' }, ''],
         [{ zh: '股息率', en: 'Yield' }, '0.98%', { zh: '分配收益率，2026-09-25（SEC 30日 0.94%）', en: 'Distribution yield, 2026-09-25 (30-day SEC 0.94%)' }],
@@ -198,7 +200,6 @@
         [{ zh: '费率', en: 'Expense ratio' }, '0.75%', { zh: '净费率（毛费率 0.91%，豁免至 2027-09-01；不含基金的基金费用为 0.71%）', en: 'Net (gross 0.91%, waiver to 2027-09-01; 0.71% excl. acquired-fund fees)' }],
         [{ zh: '指数', en: 'Index' }, { zh: '纽约证交所半导体指数（ICESEMIT）：美国上市最大的 30 家半导体公司，修正市值加权', en: 'NYSE Semiconductor Index (ICESEMIT): the 30 largest US-listed semiconductor companies, modified cap-weighted' }, { zh: '2021-08-24 以前为费城半导体指数（SOX）', en: 'The PHLX Semiconductor index (SOX) until 2021-08-24' }],
         [{ zh: '指数构成', en: 'Index mix' }, { zh: '半导体 76.0%、设备与材料 24.0%', en: 'Semiconductors 76.0%, equipment & materials 24.0%' }, { zh: '事实表，2026-06-30', en: 'Fact sheet, 2026-06-30' }],
-        [{ zh: '净值', en: 'NAV' }, '$147.09', { zh: '2026-09-29（市价 $147.00）', en: '2026-09-29 (market $147.00)' }],
         [{ zh: '分红', en: 'Distributions' }, { zh: '少量收入分红', en: 'Small income dividends' }, { zh: '最近：$0.0929（除息 2026-09-22）、$0.0101（2025-09-23）、$0.0680（2025-06-24）、$0.0648（2025-03-25）', en: 'Latest: $0.0929 (ex 2026-09-22), $0.0101 (2025-09-23), $0.0680 (2025-06-24), $0.0648 (2025-03-25)' }],
         [{ zh: '前十大权重合计', en: 'Top-10 weight' }, '61.7%', { zh: '指数成分，2026-06-30', en: 'Index constituents, 2026-06-30' }],
       ],
@@ -217,9 +218,9 @@
       facts: [
         [{ zh: '成立日', en: 'Inception' }, '2010-02-09', { zh: '2010-02-11 开始交易；本站数据从当天收盘起（全收益）', en: 'First traded 2010-02-11; the site\'s data start at that close (total return)' }],
         [{ zh: '投资目标', en: 'Objective' }, { zh: '纳斯达克100 单日涨跌幅的 300%（每日重置）', en: '300% of the Nasdaq-100\'s daily return (resets daily)' }, { zh: '持有超过一天的收益不等于指数收益 × 3', en: 'Returns over more than a day are not 3× the index return' }],
-        [{ zh: '费率', en: 'Expense ratio' }, '0.82%', { zh: '净费率（第三方数据，2026）', en: 'Net (third-party data, 2026)' }],
+        [{ zh: '费率', en: 'Expense ratio' }, '0.78%', { zh: '净费率（毛费率 0.94%），ProShares 网页 2026-10-23；7 月为 0.82%', en: 'Net (gross 0.94%), ProShares page of 2026-10-23; 0.82% in July' }],
         [{ zh: '指数', en: 'Index' }, { zh: '纳斯达克100：纳斯达克上市的约 100 家最大非金融公司，修正市值加权', en: 'Nasdaq-100: about 100 of the largest non-financial Nasdaq-listed companies, modified cap-weighted' }, { zh: '与 QQQ 相同，上市以来未换过', en: 'The same as QQQ; unchanged since launch' }],
-        [{ zh: '规模', en: 'Assets' }, '$34.7B', { zh: '2026-09-01（Pensions & Investments）', en: '2026-09-01 (Pensions & Investments)' }],
+        [{ zh: '规模', en: 'Assets' }, '$34.2B', { zh: '2026-10-23（ProShares）', en: '2026-10-23 (ProShares)' }],
         [{ zh: '分红', en: 'Distributions' }, { zh: '少量季度收入分红', en: 'Small quarterly income distributions' }, { zh: '2026 年：$0.072（除息 03-25）、$0.171（06-24）、$0.156（09-23）', en: '2026: $0.072 (ex 03-25), $0.171 (06-24), $0.156 (09-23)' }],
       ],
       top10: [['NVDA', 8.17], ['AAPL', 7.49], ['MSFT', 5.77], ['MU', 5.08], ['AMD', 4.28], ['AMZN', 4.05], ['META', 3.37], ['GOOGL', 3.04], ['TSLA', 2.94], ['GOOG', 2.84]],
@@ -268,6 +269,14 @@
     ['2026-08-26', { zh: '英伟达财季营收 962 亿美元（同比 +106%），指引下季 1,080 亿美元。', en: 'NVIDIA reports $96.2B quarterly revenue (+106% y/y) and guides to $108B.' }],
     ['2026-09-16', { zh: '美联储加息 25bp 至 3.75–4.00%，为 2023 年以来首次加息。', en: 'The Fed hikes 25bp to 3.75–4.00%, its first hike since 2023.' }],
     ['2026-09-23', { zh: '10 年期美债收益率升破 5.1%（2007 年以来最高），9 月 28 日达 5.24%。', en: 'The 10-year yield breaks 5.1% (highest since 2007), reaching 5.24% on Sep 28.' }],
+    ['2026-10-06', { zh: '标普500 收于 7,818.93，为 2026 年第 28 个、也是至今最后一个历史新高；纳指100 同日收于 31,224.47 的新高。', en: 'S&P 500 closes at 7,818.93, its 28th and so far last record of 2026; the Nasdaq-100 peaks the same day at 31,224.47.' }],
+    ['2026-11-05', { zh: 'SOXX 1 拆 3 生效（本站数据按拆股调整，走势不受影响）。', en: 'SOXX splits 3 for 1 (this site’s data are split-adjusted, so its path is unaffected).' }],
+    ['2026-11-17', { zh: '英伟达季度收入 1,158 亿美元（同比 +103%），指引下季 1,300 亿美元，财报后股价下跌。', en: 'NVIDIA reports $115.8B (+103% y/y) and guides to $130B; the shares fall afterwards.' }],
+    ['2026-11-20', { zh: 'AI 交易瓦解：费城半导体指数单日 −10.7%、纳指100 −5.6%；自高点分别 −42.5% 和 −19.8%，为这一轮至今的低点。', en: 'The AI trade unravels: the SOX falls 10.7% in a day and the Nasdaq-100 5.6%, to −42.5% and −19.8% from their peaks, the lows of this fall so far.' }],
+    ['2026-12-09', { zh: '美联储再加息 25bp 至 4.00–4.25%，点阵图预计 2027 年底到 4.6%。', en: 'The Fed hikes another 25bp to 4.00–4.25% and projects 4.6% by the end of 2027.' }],
+    ['2026-12-15', { zh: '标普500 收于 6,893.46，较 10 月高点 −11.8%，为这一轮至今的低点；两天后芯片股领涨，标普单日 +3.2%。', en: 'S&P 500 closes at 6,893.46, 11.8% below its October high, the low of this fall so far; two days later chips lead a 3.2% rally.' }],
+    ['2026-12-21', { zh: '纳指100 年度调整生效：纳入 Anthropic、通用汽车、希尔顿、金佰利、Medline，移出 CoreWeave、Microchip 等五家。', en: 'The Nasdaq-100’s annual changes take effect: Anthropic, General Motors, Hilton, Kimberly-Clark and Medline in; CoreWeave, Microchip and three others out.' }],
+    ['2026-12-27', { zh: '《出口管制现代化法》未经总统签署自动成为法律（2027-01-01 生效），进一步限制先进 AI 芯片和制造设备出口中国。', en: 'The Export Controls Modernization Act becomes law unsigned (in force from 2027-01-01), tightening limits on advanced AI chips and chipmaking equipment for China.' }],
   ];
 
   // ---------------- Century annotations ----------------
@@ -304,7 +313,7 @@
     ['2022', { zh: '2022 通胀与激进加息', en: '2022 inflation & rate hikes' }, '2021-11-01', '2022-01-31', '2022-12-31'],
     ['2025', { zh: '2025 关税冲击', en: '2025 tariff shock' }, '2025-01-01', '2025-03-31', '2025-06-30'],
     ['2026a', { zh: '2026 伊朗战争与油价冲击', en: '2026 Iran war & oil shock' }, '2026-01-01', '2026-02-28', '2026-05-31'],
-    ['2026b', { zh: '2026 半导体熊市', en: '2026 semiconductor bear' }, '2026-06-01', '2026-06-30', '2026-09-28'],
+    ['2026b', { zh: '2026 半导体熊市', en: '2026 semiconductor bear' }, '2026-06-01', '2026-06-30', '2027-06-30'],
   ];
 
   // ---------------- Semiconductor industry cycle ----------------
@@ -314,7 +323,8 @@
     ['2019', -12.1, { zh: '存储器 −32.6%，至 $4,121 亿', en: 'Memory −32.6%, to $412.1B' }],
     ['2023', -8.2, { zh: '去库存（$5,741亿 → $5,268亿）', en: 'Inventory correction ($574.1B → $526.8B)' }],
     ['2025', 25.6, { zh: 'AI 需求，$7,917 亿', en: 'AI demand, $791.7B' }],
-    ['2026F', 90, { zh: 'WSTS 春季预测 $1.51 万亿（二季度更新 +108%）', en: 'WSTS spring forecast $1.51T (Q2 update +108%)' }],
+    ['2026F', 126.6, { zh: 'WSTS 秋季预测（2026-12）$1.80 万亿，存储约 +345%', en: 'WSTS autumn forecast (2026-12): $1.80T, memory about +345%' }],
+    ['2027F', 44.1, { zh: 'WSTS 秋季预测 $2.60 万亿；也有分析师预计萎缩', en: 'WSTS autumn forecast: $2.60T; some analysts expect a contraction' }],
   ];
 
   // ---------------- Literature ----------------

@@ -10,6 +10,8 @@
   add('brand', '长跑实验室', 'The Long Run');
   add('brandSub', '标普500 · 纳指100 · SMH · SOXX · VGT', 'S&P 500 · Nasdaq-100 · SMH · SOXX · VGT');
   add('nav.overview', '总览', 'Overview');
+  add('nav.regime', '牛熊', 'Bull/Bear');
+  add('beta.msg', '<b>实验版</b>：新改动先放在这里试看，可能和正式网站不同，数据也可能旧几天。正式网站：<a href="../">返回</a>。', '<b>Preview</b>: changes are tried here before they are released, so this may differ from the live site, and its data may lag by a few days. The live site: <a href="../">go back</a>.');
   add('nav.compare', '走势对比', 'Compare');
   add('nav.lab', '回测实验室', 'Backtest Lab');
   add('nav.research', '深度研究', 'Research');
@@ -143,9 +145,15 @@
     'Each card uses that instrument\'s full daily history (total return). Start dates differ, so these CAGRs are not directly comparable — use Compare with a common period for a fair side-by-side.');
   add('ov.findTitle', '数据里的六个结论', 'Six findings from the data');
   add('ov.findLede', '全部由本站数据实时计算；点击可跳到对应研究。', 'Computed live from this site\'s data; tap through to the full study.');
-  add('ov.snapTitle', '市场快照（2026 年 9 月）', 'Market snapshot (September 2026)');
+  add('ov.snapTitle', '市场快照', 'Market snapshot');
+  add('ov.snapSub', '截至 {d}；每行另有自己的日期', 'As of {d}; each row has its own date');
   add('ov.eventsTitle', '2025–2026 大事记', '2025–2026 timeline');
-  add('ov.eventsLede', '近两年驱动美股与半导体的关键事件（收盘点位已与本站数据核对）。', 'Key events that moved US stocks and semis (closing levels cross-checked against this site\'s data).');
+  add('ov.eventsLede', '驱动美股与半导体的关键事件，新的在前（收盘点位已与本站数据核对）。', 'Key events that moved US stocks and semis, newest first (closing levels cross-checked against this site\'s data).');
+  add('ov.eventsMore', '更早的 {n} 条', '{n} earlier ones');
+  add('ov.nowTitle', '现在：三个指数在牛熊周期的哪里', 'Now: where the three indices stand in the bull/bear cycle');
+  add('ov.nowSub', '截至 {d} 收盘', 'As of the {d} close');
+  add('ov.goTitle', '接着看什么', 'Where to go next');
+  add('ov.goLede', '按菜单的顺序：先看懂 3 倍基金和芯片股，再规划自己的钱。', 'In the menu\'s order: understand the 3× funds and the chip stocks first, then plan your own money.');
   add('ov.trailing', '区间收益', 'Trailing');
   add('ov.x', '{x} 倍', '{x}×');
   add('ov.maxddAt', '最大回撤', 'Max DD');
@@ -436,6 +444,10 @@
   add('brandSub', '标普500 · 纳指100 · SMH · SOXX · VGT · SOXL', 'S&P 500 · Nasdaq-100 · SMH · SOXX · VGT · SOXL');
   add('nav.soxl', 'SOXL 专题', 'SOXL Deep Dive');
   add('nav.tqqq', 'TQQQ 专题', 'TQQQ Deep Dive');
+  // the same tabs in the row at the top, where the long English names do not fit
+  add('tab.soxl', 'SOXL 专题', 'SOXL');
+  add('tab.tqqq', 'TQQQ 专题', 'TQQQ');
+  add('tab.funds', '基金档案', 'Funds');
   add('nav.levcmp', 'SOXL vs TQQQ', 'SOXL vs TQQQ');
   add('stale.msg', '数据停在 {d}，之后已经有 {n} 个交易日没有进来（从 {f} 起）——每天的自动更新可能出了问题，本站所有结果暂时都不含这几天。如果这几天美股休市，可以忽略这条提示。', 'The data stop at {d}: {n} trading day(s) since then are missing (from {f}). The daily update may have failed, so every result on this site leaves them out for now. If US markets were closed on those days, ignore this.');
   add('stale.link', '查看数据健康 →', 'Data health →');

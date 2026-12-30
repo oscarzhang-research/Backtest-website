@@ -691,7 +691,7 @@
         lagZ,
         ['依据', '时间序列动量：资产过去一段时间的涨跌往往会延续一阵子（Moskowitz、Ooi 与 Pedersen 2012；Antonacci 的“绝对动量”）。'],
         ['参数', '3 个月反应快、打脸多；12 个月是研究里最常用的长度，更慢也更稳。'],
-        ['与专题 S7 的区别', '这里每天检查；SOXL / TQQQ 专题 S7 里的版本只在每月末检查一次。']] },
+        ['与专题 S8 的区别', '这里每天检查；SOXL / TQQQ 专题 S8 里的版本只在每月末检查一次。']] },
       vt: { lab: '波动目标', name: `波动目标 ${vt}%`, tip: `每天按基金自己最近 20 个交易日的波动率调整仓位：仓位 = ${vt}% ÷ 实际年化波动（最多 100%），其余放国库券。越动荡，仓位越低。`, body: [
         ['波动率', '基金最近 20 个交易日日收益（对数）的标准差 × √252，即年化波动率。'],
         ['规则', `仓位 = min(100%, ${vt}% ÷ 年化波动率)，其余放国库券；每天收盘按前一天的数据调回目标仓位，调整的部分付 0.05%。`],
@@ -727,7 +727,7 @@
         lagE,
         ['Evidence', 'Time-series momentum: past rises and falls tend to persist for a while (Moskowitz, Ooi and Pedersen 2012; Antonacci’s “absolute momentum”).'],
         ['Parameter', 'Three months reacts fast and whipsaws more; twelve months, the usual choice in the research, is slower and steadier.'],
-        ['Versus S7', 'Checked every day here; the version in the SOXL / TQQQ deep dives’ S7 checks once at each month-end.']] },
+        ['Versus S8', 'Checked every day here; the version in the SOXL / TQQQ deep dives’ S8 checks once at each month-end.']] },
       vt: { lab: 'Volatility target', name: `Volatility target ${vt}%`, tip: `Each day the position is set by the fund’s own volatility over the last 20 sessions: position = ${vt}% ÷ realized annual volatility (at most 100%), the rest in T-bills. The wilder the market, the smaller the position.`, body: [
         ['Volatility', 'The standard deviation of the fund’s daily log returns over the last 20 sessions × √252, its annualized volatility.'],
         ['Rule', `Position = min(100%, ${vt}% ÷ annualized volatility), the rest in T-bills; traded back to that target at every close using the previous close’s data, paying 0.05% on what is traded.`],
@@ -1426,7 +1426,7 @@
       // C4's conditions on the latest session, on the series C4 uses for its range
       const key = sim4 ? f.x : f.k, S4 = Core.S[key], unl = sim4 ? f.und() : f.etf;
       const stt = kitOf(key, unl, { v: S4.v, s: S4.s, e: S4.e, n: S4.e - S4.s + 1 }).status(c4.c);
-      // the risk-managed multi-asset mix (the deep dives' S7): its target weights for the next close
+      // the risk-managed multi-asset mix (the deep dives' S8): its target weights for the next close
       let smc = null;
       try {
         const uni = LEV.FUNDS[f.k].smc, r = Engine.run({ type: 'smc', universe: uni, params: { T: 25, n: 200, soft: 50, L: 20, band: 10, sched: 'D', cap: 100 } }, { i0: Math.max(0, i - 600), i1: i, fund: { initial: 1, amount: 0, freq: 'none', growth: 0 }, lag: 1, costBps: 5, cashYield: true });
@@ -1443,7 +1443,7 @@
       [Z ? '金叉 50/200' : 'Golden cross 50/200', ruleTip('dualma', st5).replace(/<[^>]+>/g, ' '), (x) => h('span', null, yes(x.up, Z ? '金叉：持有' : 'Golden cross: in', Z ? '死叉：空仓' : 'Death cross: out'), h('span', { class: 'hint' }, (Z ? '自 ' : 'since ') + iso(x.cross) + ` · ${pct1(x.m50[i] / x.m200[i] - 1)}`))],
       [Z ? '绝对动量（标的 vs 国库券）' : 'Absolute momentum (index vs T-bills)', ruleTip('absmom', st5).replace(/<[^>]+>/g, ' '), (x) => h('div', { class: 'stack', style: { gap: '1px' } }, x.mom.map(y => h('div', null, yes(y.ok, Z ? `${y.mo} 个月：持有` : `${y.mo} months: in`, Z ? `${y.mo} 个月：空仓` : `${y.mo} months: out`), h('span', { class: 'hint' }, `${x.f.etf} ${pct1(y.r)}`))))],
       [Z ? '波动目标下的仓位' : 'Position under a volatility target', ruleTip('vt', st5).replace(/<[^>]+>/g, ' '), (x) => h('div', null, h('div', null, (Z ? '20 日年化波动 ' : '20-day volatility '), h('b', null, U.pct(x.vol, 0))), h('div', { class: 'hint', style: { marginLeft: 0 } }, [20, 30, 40, 60].map(t => `${t}% → ${U.pct(Math.min(1, t / 100 / x.vol), 0)}`).join(' · ')))],
-      [Z ? '多资产风险受控组合的目标权重' : 'Risk-managed multi-asset mix: target weights', Z ? '各专题 S7 最后一种用法：按波动率倒数分配、组合波动控制在 25%、跌破 200 日均线的资产减仓（杠杆 ETF 清零），其余放国库券' : 'The last approach in the deep dives’ S7: inverse-volatility weights, the mix scaled to 25% volatility, assets below their 200-day average trimmed (leveraged ETFs to zero), the rest in T-bills', (x) => (x.smc ? h('div', { class: 'xs' }, x.smc.map(y => `${y.k} ${U.pct(y.w, 0)}`).join(' · ') + ` · ${Z ? '国库券' : 'T-bills'} ${U.pct(Math.max(0, 1 - x.smc.reduce((a, y) => a + y.w, 0)), 0)}`) : '—')],
+      [Z ? '多资产风险受控组合的目标权重' : 'Risk-managed multi-asset mix: target weights', Z ? '各专题 S8 最后一种用法：按波动率倒数分配、组合波动控制在 25%、跌破 200 日均线的资产减仓（杠杆 ETF 清零），其余放国库券' : 'The last approach in the deep dives’ S8: inverse-volatility weights, the mix scaled to 25% volatility, assets below their 200-day average trimmed (leveraged ETFs to zero), the rest in T-bills', (x) => (x.smc ? h('div', { class: 'xs' }, x.smc.map(y => `${y.k} ${U.pct(y.w, 0)}`).join(' · ') + ` · ${Z ? '国库券' : 'T-bills'} ${U.pct(Math.max(0, 1 - x.smc.reduce((a, y) => a + y.w, 0)), 0)}`) : '—')],
       [Z ? 'C4 当前条件' : 'C4’s current conditions', Z ? `C4 里勾选的条件（${comboTxt(c4.c, true)}）今天是否同时满足` : `Whether the conditions ticked in C4 (${comboTxt(c4.c, true)}) all hold today`, (x) => (!x.stt.length ? (Z ? '没有勾选条件' : 'none ticked') : h('div', { class: 'stack', style: { gap: '1px' } }, yes(x.stt.every(y => y.ok), Z ? '符合全部条件' : 'all hold', Z ? '不符合全部条件' : 'not all hold'), ...x.stt.map(y => h('div', { class: 'hint', style: { marginLeft: 0 } }, (y.ok ? '✓ ' : '✗ ') + y.now))))],
     ];
     const tbl = h('div', { class: 'table-wrap' }, h('table', { class: 'data lc-today', id: 'lc-todayT' },

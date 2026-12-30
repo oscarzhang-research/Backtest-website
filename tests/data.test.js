@@ -30,9 +30,10 @@ test('ETF metadata matches the decoded series', () => {
 });
 
 test('daily moves are within plausible bounds (no missed splits)', () => {
-  const broad = ['SPX', 'SPY', 'QQQ', 'SOXX', 'SMH', 'VGT', 'TLT', 'IEF', 'GLD'];
+  // wide enough for a day like 1987-10-19: a real crash must not be taken for bad data and stop the update
+  const broad = ['SPX', 'SPY', 'QQQ', 'SOXX', 'SMH', 'VGT', 'TLT', 'IEF', 'GLD'], lev3 = ['SOXL', 'TQQQ', 'SOXLX', 'TQQQX'];
   for (const [k, S] of Object.entries(Core.S)) {
-    const lim = broad.includes(k) ? 0.25 : 0.6;
+    const lim = broad.includes(k) ? 0.4 : lev3.includes(k) ? 0.95 : 0.6;
     for (let i = S.s + 1; i <= S.e; i++) {
       const r = S.v[i] / S.v[i - 1] - 1;
       assert.ok(Math.abs(r) < lim, `${k} moved ${(r * 100).toFixed(1)}% on ${Core.iso(i)}`);
@@ -43,5 +44,5 @@ test('daily moves are within plausible bounds (no missed splits)', () => {
 test('risk-free rate, CPI and VIX are in sensible ranges', () => {
   for (let i = 0; i < Core.N; i++) assert.ok(Core.rfAnn[i] > -0.01 && Core.rfAnn[i] < 0.2, 'T-bill rate at ' + Core.iso(i));
   assert.ok(Core.cpi[Core.N - 1] > 10 * Core.cpi[0], 'CPI should have risen more than 10x since 1927');
-  for (let i = Core.vixStart; i < Core.N; i++) if (Number.isFinite(Core.vix[i])) assert.ok(Core.vix[i] > 5 && Core.vix[i] < 100, 'VIX at ' + Core.iso(i));
+  for (let i = Core.vixStart; i < Core.N; i++) if (Number.isFinite(Core.vix[i])) assert.ok(Core.vix[i] >= 5 && Core.vix[i] <= 150, 'VIX at ' + Core.iso(i));
 });

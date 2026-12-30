@@ -34,23 +34,26 @@
     </div>
     <nav class="tabs" role="tablist" id="tabs">
       <button class="tab" role="tab" data-view="overview" data-i18n="nav.overview">Overview</button>
-      <button class="tab" role="tab" data-view="compare" data-i18n="nav.compare">Compare</button>
-      <button class="tab" role="tab" data-view="lab" data-i18n="nav.lab">Backtest Lab</button>
-      <button class="tab" role="tab" data-view="goal" data-i18n="nav.goal">Goal Planner</button>
-      <button class="tab" role="tab" data-view="soxl" data-i18n="nav.soxl">SOXL Deep Dive</button>
-      <button class="tab" role="tab" data-view="tqqq" data-i18n="nav.tqqq">TQQQ Deep Dive</button>
+      <button class="tab" role="tab" data-view="regime" data-i18n="nav.regime">Bull/Bear</button>
+      <button class="tab sep" role="tab" data-view="soxl" data-i18n="tab.soxl">SOXL</button>
+      <button class="tab" role="tab" data-view="tqqq" data-i18n="tab.tqqq">TQQQ</button>
       <button class="tab" role="tab" data-view="levcmp" data-i18n="nav.levcmp">SOXL vs TQQQ</button>
       <button class="tab" role="tab" data-view="chips" data-i18n="nav.chips">Chip Stocks</button>
-      <button class="tab" role="tab" data-view="research" data-i18n="nav.research">Research</button>
-      <button class="tab" role="tab" data-view="funds" data-i18n="nav.funds">Fund Profiles</button>
+      <button class="tab sep" role="tab" data-view="compare" data-i18n="nav.compare">Compare</button>
+      <button class="tab" role="tab" data-view="lab" data-i18n="nav.lab">Backtest Lab</button>
+      <button class="tab" role="tab" data-view="goal" data-i18n="nav.goal">Goal Planner</button>
+      <button class="tab sep" role="tab" data-view="research" data-i18n="nav.research">Research</button>
+      <button class="tab" role="tab" data-view="funds" data-i18n="tab.funds">Funds</button>
       <button class="tab" role="tab" data-view="method" data-i18n="nav.method">Methodology</button>
     </nav>
   </div>
 </header>
 <main id="main">
+  <div class="betabar" id="betaBar" role="note" hidden></div>
   <div class="stalebar" id="staleBar" role="alert" hidden></div>
   <div class="livebar" id="liveBar" role="status" hidden></div>
   <section class="view" id="view-overview" role="tabpanel"><div class="empty">Loading…</div></section>
+  <section class="view" id="view-regime" role="tabpanel" hidden></section>
   <section class="view" id="view-compare" role="tabpanel" hidden></section>
   <section class="view" id="view-lab" role="tabpanel" hidden></section>
   <section class="view" id="view-goal" role="tabpanel" hidden></section>
@@ -79,15 +82,21 @@
 })();
 </script>
 <script src="data/market-data.js"></script>
+<script src="data/regime-data.js"></script>
+<script src="data/manual.js"></script>
 <script src="assets/js/i18n.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/engine.js"></script>
 <script src="assets/js/calc.js"></script>
+<script src="assets/js/regime.js"></script>
+<script src="assets/js/relate.js"></script>
 <script src="assets/js/lr.js"></script>
 <script src="assets/js/facts.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/views/overview.js"></script>
+<script src="assets/js/views/regime.js"></script>
+<script src="assets/js/views/regime-relate.js"></script>
 <script src="assets/js/views/compare.js"></script>
 <script src="assets/js/views/lab.js"></script>
 <script src="assets/js/views/goal.js"></script>

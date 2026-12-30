@@ -489,7 +489,7 @@
   V.copyStats = function () {
     const keys = V.keys, M = V.M; if (!M) return;
     const lines = [['metric', ...keys].join(',')];
-    for (const row of ROWS) { if (row[0] === 'grp') continue; lines.push([t('m.' + row[0]), ...keys.map(k => M[k] ? String(M[k][RAW[row[0]]]) : '')].join(',')); }
+    for (const row of ROWS) { if (row[0] === 'grp') continue; lines.push([t('m.' + row[0]) + (row[0] === 'mddDur' ? (I18N.lang === 'zh' ? '（天）' : ' (days)') : ''), ...keys.map(k => M[k] ? String(M[k][RAW[row[0]]]) : '')].join(',')); }
     U.copyText(lines.join('\n'));
   };
 

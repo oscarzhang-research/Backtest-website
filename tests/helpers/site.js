@@ -16,7 +16,10 @@ function readData() {
   return JSON.parse(txt.slice(prefix.length).replace(/;\s*$/, ''));
 }
 
-const DATA = readData();
+// A test file whose assertions are findings ("deep falls were more common after an inverted curve") sets DATA_THROUGH
+// before it loads this file: they are held against the data through that day, so no market still to come can fail them
+// and stop the daily update, which commits new data only when the tests pass. The newest data get tests/today.test.js.
+const DATA = process.env.DATA_THROUGH ? require(path.join(ROOT, 'scripts/data/rewind.js')).through(readData(), process.env.DATA_THROUGH) : readData();
 if (!Core.ready) Core.init(DATA);
 
 const idx = (iso) => Core.idxOnOrBefore(Core.parseISO(iso));
