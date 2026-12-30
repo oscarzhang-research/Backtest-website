@@ -40,7 +40,8 @@ What was added in this round, and what could come next. The next steps are order
     - Sentences that contradicted the data in those futures were corrected: at a bear market's low the tab said no fall was under way.
     - Links into the research tab land on their study while the studies above still fill in.
     - The VIX differs from the official close by 0.05 to 0.18 points on five days (1999-12-31 and 2026-11-27 to 12-02, Yahoo's figures); on the other 9,307 it matches.
-  - Known gaps: whether FRED answers from GitHub's machines shows only at the first update after the merge (without it the stored series stay, then the hand-kept stand-ins); multpl.com has refused the updater since November, so CAPE is carried forward; most watchlist figures were cross-checked in several reports but not in the original; revised macro series are today's vintages.
+  - FRED answers from GitHub's machines: the update of 2026-12-30 fetched all nine series there.
+  - Known gaps: multpl.com has refused the updater since November, so CAPE is carried forward; most watchlist figures were cross-checked in several reports but not in the original; revised macro series are today's vintages.
 
 ## Next steps
 
