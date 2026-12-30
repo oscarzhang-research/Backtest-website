@@ -1101,7 +1101,7 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
   V.render = function (el) {
     if (!R.ready) { try { R.init(root.__REGIME__, root.__MANUAL__, root.__DATA__); } catch (e) { console.error(e); } }
     el.appendChild(h('div', { class: 'section-head' },
-      h('div', { class: 'eyebrow' }, t('asOf', { d: Core.asOf }) + (zh() ? ' · 实验版' : ' · experimental')),
+      h('div', { class: 'eyebrow' }, t('asOf', { d: Core.asOf })),
       h('h2', null, zh() ? '牛熊仪表盘：现在处在什么状态？' : 'Bull/bear dashboard: where are we now?'),
       h('p', { class: 'lede' }, zh() ? '从左到右：现在在哪、历史上这样之后怎样、离牛熊边界多远、单个指标怎么说、哪些变量合起来才有用、半导体周期到哪了、杠杆怎么调。所有统计都在本站数据上现算，附样本数；检验不通过的也照实写出来。' : 'From left to right: where things stand, what followed such times before, how far the bull/bear boundary is, what each indicator says, which variables help only together, where the semiconductor cycle is, and what to do with leverage. Every statistic is computed here from this site’s data, with sample sizes; what fails its test is shown as failing.')));
     if (!R.REG) el.appendChild(h('div', { class: 'callout warn' }, zh() ? '牛熊数据（data/regime-data.js）没有加载：宏观层和扩展历史暂缺，下面只显示能用本站行情计算的部分。' : 'The regime data (data/regime-data.js) did not load: the macro layers and the longer histories are missing; only what the site’s prices allow is shown.'));
