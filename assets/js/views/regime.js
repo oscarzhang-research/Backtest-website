@@ -890,6 +890,29 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
   }
 
   // ---------- 2b. this fall against past ones, and what followed ----------
+  // The tooltip of a chart with one line per past fall: on the session under the pointer, this fall, the line nearest the
+  // pointer (drawn forward, the others faded) and the spread of them all. The lines carry no symbols, so a tooltip that waits
+  // for a point would never show. now, med: the names of the lines that are not past falls. (The axis needs triggerEmphasis
+  // off, or every line under the pointer is drawn forward at once.)
+  function pathTip(c, tk, { now, med, head, signed }) {
+    let y = NaN, last = -1; const zr = c.getZr(), quiet = () => { if (last >= 0) c.dispatchAction({ type: 'downplay', seriesIndex: last }); last = -1; };
+    const past = () => (c.getOption() || { series: [] }).series.map((s, i) => ({ s, i })).filter(({ s }) => s.type === 'line' && s.name !== now && s.name !== med), lines = { v: null };
+    zr.on('mousemove', (e) => {
+      const q = c.convertFromPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [e.offsetX, e.offsetY]); if (!q || !c.containPixel('grid', [e.offsetX, e.offsetY])) { y = NaN; quiet(); return; }
+      y = q[1]; const x = Math.round(q[0]); lines.v = lines.v || past(); let best = -1, gap = Infinity;
+      for (const { s, i } of lines.v) { const d = s.data.find(z => z[0] === x); if (d && Math.abs(d[1] - y) < gap) { gap = Math.abs(d[1] - y); best = i; } }
+      if (best !== last) { quiet(); last = best; if (best >= 0) c.dispatchAction({ type: 'highlight', seriesIndex: best }); }
+    });
+    zr.on('globalout', quiet);
+    return { trigger: 'axis', confine: true, axisPointer: { type: 'line', lineStyle: { color: tk.muted, type: 'dashed' } }, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 },
+      formatter: (ps) => {
+        const q = [].concat(ps).filter(p => p.seriesType === 'line' && Array.isArray(p.data) && Math.abs(p.data[0] - Math.round(p.axisValue)) < 0.5 && fin(p.data[1])); if (!q.length) return '';
+        const P0 = q.find(p => p.seriesName === now), M = q.find(p => p.seriesName === med), old = q.filter(p => p !== P0 && p !== M), v = old.map(p => p.data[1]), f = (x) => pct(x, 1, signed), near = fin(y) ? old.slice().sort((a, b) => Math.abs(a.data[1] - y) - Math.abs(b.data[1] - y))[0] : null, out = [head(q[0].data[0])];
+        if (P0) out.push(`${now}${zh() ? '：' : ': '}<b>${f(P0.data[1])}</b>`); if (near) out.push(`${zh() ? '离鼠标最近的线：' : 'Nearest line: '}${near.seriesName} <b>${f(near.data[1])}</b>`);
+        if (v.length > 1) out.push(zh() ? `历史 ${v.length} 次：中位 ${f(R.quant(v, 0.5))}，最低 ${f(Math.min(...v))}，最高 ${f(Math.max(...v))}` : `${v.length} past falls: median ${f(R.quant(v, 0.5))}, lowest ${f(Math.min(...v))}, highest ${f(Math.max(...v))}`);
+        return out.join('<br>');
+      } };
+  }
   function pathsSection(host) {
     const k = RS.pos, A = R.analogs(k); const title = { zh: '这一轮下跌与历史路径', en: 'This fall and the paths of past ones' };
     const ctl = h('div', { class: 'controls' },
@@ -898,13 +921,13 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
     const P = A.P, useF = RS.pathsF === 'fx' && P.f3, el1 = h('div', { class: 'chart' }), el2 = h('div', { class: 'chart' });
     const draw = () => {
       const tk = U.tokens(), c1 = U.chart(el1), c2 = U.chart(el2); if (!c1 || !c2) return;
-      const line = (name, pts, col, w, op) => ({ name, type: 'line', showSymbol: false, data: pts, lineStyle: { width: w, color: col, opacity: op }, itemStyle: { color: col }, emphasis: { focus: 'series' } });
+      const line = (name, pts, col, w, op) => ({ name, type: 'line', showSymbol: false, data: pts, lineStyle: { width: w, color: col, opacity: op }, itemStyle: { color: col }, emphasis: { focus: 'series', lineStyle: { width: Math.max(w, 2.4), opacity: 1 } }, blur: { lineStyle: { opacity: w > 2 ? op : op * 0.45 } } });
       const yr = (z) => String(Core.year[z.pk]);
       const s1 = A.peak.map(({ z, pts }) => line(yr(z) + (z.recession ? (zh() ? '（衰退）' : ' (recession)') : ''), pts.map((y, t) => [t, y]), z.recession ? tk.s[2] : tk.s[1], 1.1, 0.55));
       s1.push(line(zh() ? '本轮' : 'This fall', A.nowPeak.map((y, t) => [t, y]), tk.accent, 3, 1));
       c1.setOption(U.baseOpt(tk, { grid: { left: 8, right: 16, top: 14, bottom: 30, containLabel: true }, legend: { show: false },
-        tooltip: { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => `${p.seriesName}<br>${zh() ? '高点后第' : 'session'} ${p.data[0]}${zh() ? ' 个交易日' : ' after the peak'}: <b>${pct(p.data[1], 1)}</b>` },
-        xAxis: { type: 'value', min: 0, max: Math.max(A.nowPeak.length + 20, Math.min(A.L, Math.max(...A.peak.map(q => q.pts.length)))), name: zh() ? '高点之后的交易日' : 'Sessions after the peak', nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
+        tooltip: pathTip(c1, tk, { now: zh() ? '本轮' : 'This fall', head: (t) => (zh() ? `高点后第 ${t} 个交易日` : `Session ${t} after the peak`) }),
+        xAxis: { type: 'value', axisPointer: { triggerEmphasis: false }, min: 0, max: Math.max(A.nowPeak.length + 20, Math.min(A.L, Math.max(...A.peak.map(q => q.pts.length)))), name: zh() ? '高点之后的交易日' : 'Sessions after the peak', nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
         yAxis: U.valAxis(tk, { max: 0, axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => pct(v, 0) } }), series: s1 }), true);
       const key = useF ? 'fx' : 'ix', band = useF ? A.bandF : A.bandI, nowP = useF ? A.nowFund : A.nowFwd;
       const s2 = A.fwd.map(({ z, ix, fx }) => line(yr(z), (useF ? fx : ix).map((y, t) => [t, y]).filter(p => fin(p[1])), z.recession ? tk.s[2] : tk.s[1], 1, 0.45));
@@ -917,8 +940,8 @@ noteP({ zh: '“同类时刻”：历史上至少和本轮一样深、从低点�
       }
       s2.push(line(zh() ? '本轮（从低点起）' : 'This fall (from its low)', nowP.map((y, t) => [t, y]).filter(p => fin(p[1])), tk.accent, 3, 1));
       c2.setOption(U.baseOpt(tk, { grid: { left: 8, right: 16, top: 14, bottom: 30, containLabel: true }, legend: { show: false },
-        tooltip: { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => (p.seriesName === 'q1' ? '' : `${p.seriesName}<br>${zh() ? '第' : 'session'} ${p.data[0]}${zh() ? ' 个交易日' : ''}: <b>${pct(p.data[1], 1, true)}</b>`) },
-        xAxis: { type: 'value', min: 0, max: A.H, name: zh() ? `跌到 ${pct(-P.depth, 1)} 之后的交易日` : `Sessions after reaching ${pct(-P.depth, 1)}`, nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
+        tooltip: pathTip(c2, tk, { now: zh() ? '本轮（从低点起）' : 'This fall (from its low)', med: zh() ? '中位' : 'median', signed: true, head: (t) => (zh() ? `之后第 ${t} 个交易日` : `Session ${t} after that day`) }),
+        xAxis: { type: 'value', axisPointer: { triggerEmphasis: false }, min: 0, max: A.H, name: zh() ? `跌到 ${pct(-P.depth, 1)} 之后的交易日` : `Sessions after reaching ${pct(-P.depth, 1)}`, nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: tk.muted }, axisLabel: { color: tk.muted }, splitLine: { show: false } },
         yAxis: U.valAxis(tk, { axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (v) => pct(v, 0, true) } }), series: s2 }), true);
     };
     const at = (t) => { const q = (useF ? A.bandF : A.bandI)[t]; const xs = A.fwd.map(f => (useF ? f.fx : f.ix)[t]).filter(fin); return { q, n: xs.length, min: xs.length ? Math.min(...xs) : NaN, max: xs.length ? Math.max(...xs) : NaN, med: R.quant(xs, 0.5), up: xs.length ? xs.filter(y => y > 0).length : 0 }; };

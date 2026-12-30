@@ -760,7 +760,7 @@
   V.copyKpi = function () {
     const run = V.results; if (!run || run.error) return;
     const lines = [['metric', ...run.res.map(x => '"' + nameOf(x.s).replace(/"/g, '') + '"')].join(',')];
-    for (const [key] of KROWS) lines.push([t('k.' + key), ...run.res.map(x => x.r.error ? '' : String(x.r[key]))].join(','));
+    for (const [key] of KROWS) lines.push([t('k.' + key) + (key === 'longestUW' ? (I18N.lang === 'zh' ? '（天）' : ' (days)') : ''), ...run.res.map(x => x.r.error ? '' : String(x.r[key]))].join(','));
     U.copyText(lines.join('\n'));
   };
 
@@ -904,7 +904,9 @@
         const o3 = U.baseOpt(tk, { grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true }, xAxis: U.timeAxis(tk), yAxis: U.valAxis(tk, { max: 0, axisLabel: { color: tk.muted, fontSize: 11.5, formatter: (x) => Math.round(x * 100) + '%' } }),
           series: [U.lineSeries(zh ? '距前高' : 'From high', d, U.assetColor(key, tk), { sampling: null, areaStyle: { color: U.assetColor(key, tk), opacity: 0.1 }, markLine: { silent: true, symbol: 'none', lineStyle: { color: tk.ruleStrong, type: 'dashed' }, label: { color: tk.muted, fontSize: 10.5, position: 'insideStartTop', formatter: '−' + LS.dd.x + '%' }, data: [{ yAxis: -LS.dd.x / 100 }] } }),
             { name: zh ? '触发' : 'Trigger', type: 'scatter', data: pts, symbolSize: 9, itemStyle: { color: tk.pos, borderColor: tk.surface, borderWidth: 1.5 }, z: 5 }] });
-        o3.tooltip = { trigger: 'item', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (p) => { if (p.seriesType !== 'scatter') { const i = Core.idxOnOrBefore(Math.round(p.value[0] / U.dayMs)); return U.ttHead(Core.iso(i)) + U.ttRow(p.color, zh ? '距前高' : 'From high', U.pct(p.value[1], 1)); } const hh = p.data.hh; return U.ttHead((zh ? '触发 ' : 'Trigger ') + Core.iso(hh.i)) + U.ttRow(tk.s[0], zh ? '前高日期' : 'Previous high', Core.iso(hh.peakI)) + U.ttRow(tk.s[0], zh ? '之后再跌' : 'Fell further', U.pct(hh.further, 1)) + U.ttRow(tk.s[0], zh ? '1 年后' : '1 yr later', U.pct(hh.f1, 1)) + U.ttRow(tk.s[0], zh ? '3 年后' : '3 yrs later', U.pct(hh.f3, 1)) + U.ttRow(tk.s[0], zh ? '收复前高' : 'Recovered', hh.rec >= 0 ? Core.iso(hh.rec) : (zh ? '尚未' : 'not yet')); } };
+        // along the line: the day and its distance from the high; at a dot: what followed that purchase
+        const nearX = (U.ts(i1) - U.ts(i0)) * 0.007;
+        o3.tooltip = { trigger: 'axis', confine: true, backgroundColor: tk.surface, borderColor: tk.rule, textStyle: { color: tk.ink, fontSize: 12.5 }, formatter: (ps) => { const q = [].concat(ps), ln = q.find(z => z.seriesType === 'line'), dot = q.find(z => z.seriesType === 'scatter' && (!ln || Math.abs(z.value[0] - ln.value[0]) <= nearX)), p = dot || ln; if (!p) return ''; if (p.seriesType !== 'scatter') { const i = Core.idxOnOrBefore(Math.round(p.value[0] / U.dayMs)); return U.ttHead(Core.iso(i)) + U.ttRow(p.color, zh ? '距前高' : 'From high', U.pct(p.value[1], 1)); } const hh = p.data.hh; return U.ttHead((zh ? '触发 ' : 'Trigger ') + Core.iso(hh.i)) + U.ttRow(tk.s[0], zh ? '前高日期' : 'Previous high', Core.iso(hh.peakI)) + U.ttRow(tk.s[0], zh ? '之后再跌' : 'Fell further', U.pct(hh.further, 1)) + U.ttRow(tk.s[0], zh ? '1 年后' : '1 yr later', U.pct(hh.f1, 1)) + U.ttRow(tk.s[0], zh ? '3 年后' : '3 yrs later', U.pct(hh.f3, 1)) + U.ttRow(tk.s[0], zh ? '收复前高' : 'Recovered', hh.rec >= 0 ? Core.iso(hh.rec) : (zh ? '尚未' : 'not yet')); } };
         c.setOption(o3, true);
       }
     });

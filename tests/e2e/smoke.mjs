@@ -141,6 +141,10 @@ for (const [lang, missing] of on('regime') ? [['zh', false], [null, true]] : [])
       if (!missing) {
         if ((await q('#rg-paths .chart canvas')) < 2) problems.push('the path charts are missing');
         if ((await q('#rg-bulls tbody tr')) < 5) problems.push('too few bull markets');
+        // the lines have no points to hover: the tooltip names the fall nearest the pointer
+        const box = await page.evaluate(() => { const e = document.querySelector('#rg-paths .chart'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height * 0.55]; });
+        await page.mouse.move(box[0], box[1], { steps: 4 }); await page.waitForTimeout(250);
+        if (!/离鼠标最近的线：\d{4}/.test(await text('rg-paths'))) problems.push('no tooltip on the paths of past falls');
         await page.click('#rgIdx button[data-v="SOX"]'); await page.waitForTimeout(1800);
         if (!/1994/.test(await text('rg-pos'))) problems.push('the semiconductor falls are not compared from 1994');
         if ((await q('#rg-paths .chart canvas')) < 2) problems.push('the path charts did not redraw');
