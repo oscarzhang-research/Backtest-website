@@ -126,3 +126,9 @@ test('the builder: daily series on the calendar, monthly means, kept series, ran
   const cap = B.buildRegime(null, { yahoo: {}, cape: new Map([['2019-11', 30], ['2020-01', 31], ['2020-04', 32]]), issues: [] }, { days, asOf: '2020-03-31', capeLast: '2019-12' }, new Date('2020-04-02T00:00:00Z'));
   assert.deepEqual(cap.m.CAPE, { m0: '2020-01', v: [31] });
 });
+
+test('jobless claims by state: asked for only once a newer week can be in the file', () => {
+  const w = { d0: '2026-11-21', v: [1, 2, 3] }; // weeks ending Nov 21, 28 and Dec 5; the week of Dec 12 comes out on Thursday, Dec 24
+  assert.equal(S.claimsDue(w, dayNum('2026-12-23')), false); assert.equal(S.claimsDue(w, dayNum('2026-12-24')), true);
+  assert.equal(S.claimsDue(null, dayNum('2026-12-23')), true, 'nothing stored yet'); assert.equal(S.claimsDue({ d0: '2026-11-21', v: [] }, dayNum('2026-12-23')), true);
+});

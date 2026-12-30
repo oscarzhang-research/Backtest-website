@@ -168,6 +168,13 @@ async function treasuryCols(type, cols, years) {
   const res = new Map([...out].sort((a, b) => (a[0] < b[0] ? -1 : 1))); res.issues = issues;
   return res;
 }
+// The Labor Department's file by state is 13 MB and gains one week at a time, the Thursday twelve days after that week's
+// Saturday: worth asking for only when a week newer than the stored ones can be in it. w: the stored weekly series.
+function claimsDue(w, today) {
+  if (!w || !w.d0 || !w.v || !w.v.length) return true;
+  return today >= dayNum(w.d0) + 7 * (w.v.length - 1) + 7 + 12;
+}
+
 async function fetchRegime(prev, opts = {}) {
   const log = opts.log || (() => {});
   const now = opts.now || new Date();
@@ -214,8 +221,8 @@ async function fetchRegime(prev, opts = {}) {
     return parseEbp(txt);
   });
   dl.nfci = await optional('Chicago Fed NFCI', async () => parseNfci(await getText('https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv')));
-  log('Initial claims (Labor Department, by state):');
-  dl.claims = await optional('initial claims (ar539)', async () => parseAr539(await getText('https://oui.doleta.gov/unemploy/csv/ar539.csv')));
+  if (!claimsDue(prev && prev.w && prev.w.ICNSA, today)) log('Initial claims: no newer week is due yet');
+  else { log('Initial claims (Labor Department, by state):'); dl.claims = await optional('initial claims (ar539)', async () => parseAr539(await getText('https://oui.doleta.gov/unemploy/csv/ar539.csv'))); }
   log('WSTS worldwide semiconductor sales:');
   dl.wsts = await optional('WSTS billings', async () => {
     const page = await getText('https://www.wsts.org/67/Historical-Billings-Report');
@@ -231,4 +238,4 @@ async function fetchRegime(prev, opts = {}) {
   return dl;
 }
 
-module.exports = { YAHOO, fetchRegime, parseEbp, parseNfci, parseBls, parseMultpl, parseClaimsCsv, parseWsts, parseAr539, parseTreasuryCsv, normDate, csvRows };
+module.exports = { YAHOO, fetchRegime, claimsDue, parseEbp, parseNfci, parseBls, parseMultpl, parseClaimsCsv, parseWsts, parseAr539, parseTreasuryCsv, normDate, csvRows };

@@ -64,6 +64,15 @@ function barsOf(item, name) {
 const round2 = (x) => Math.round(x * 100) / 100;
 const fmtPct = (x) => (x * 100).toFixed(2) + '%';
 
+// SPY's dividends of a year up to day t: its last four, which it pays in March, June, September and December. A window of
+// 365 days would hold five on the day the ex-date comes a day earlier than the year before (2026-12-18 after 2025-12-19)
+// and three on the days before one that comes later. spy: Map of day number → { div }.
+function yearOfDividends(spy, t) {
+  const ex = [...spy.keys()].filter(d => d <= t && spy.get(d).div > 0).sort((a, b) => a - b).slice(-4);
+  if (ex.length < 4 || ex[0] <= t - 380) throw new Error('SPY: the download is too short for a year of dividends');
+  return ex.reduce((s, d) => s + spy.get(d).div, 0);
+}
+
 function applyUpdate(data0, src, opts = {}) {
   if (data0.live) throw new Error(`the stored data end with a provisional session (${data0.live.day}); start from the committed file`);
   const data = JSON.parse(JSON.stringify(data0));
@@ -316,7 +325,7 @@ function applyUpdate(data0, src, opts = {}) {
   // ---------- 7. S&P 500 dividends: SPY's trailing 12-month dividends (+ its fee) scaled to index points ----------
   if (newDays.length) {
     const spy = barsOf(src.etf && src.etf.SPY, 'SPY'); const spyDays = [...spy.keys()].sort((a, b) => a - b);
-    const ttm = (t) => { if (spyDays[0] > t - 365) throw new Error('SPY: the download is too short for trailing 12-month dividends'); let s = 0; for (const d of spyDays) if (d > t - 365 && d <= t) s += spy.get(d).div; return s; };
+    const ttm = (t) => yearOfDividends(spy, t);
     const closeOn = (t) => { let c = null; for (const d of spyDays) if (d <= t) c = spy.get(d).close; return c; };
     const Dm = (i) => { const t = days[i]; return Math.round((ttm(t) / closeOn(t) + SPY_FEE) * pxC[i]); }; // pxC is in cents: ×100 already
     const m0 = monthKey(data.spx.m0); const mLast0 = monthKey(data.asOf), mNew0 = monthKey(isoOf(newDays[0]));
@@ -429,4 +438,4 @@ function commitMessage(rep) {
   return L.join('\n') + '\n';
 }
 
-module.exports = { applyUpdate, validate, reportMarkdown, commitMessage, lastClosedDay, lastOpenedDay, nyClock, MIRRORS, PRICE_ONLY, VERIFY_DAYS, REVISE_DAYS, RF_EXACT_UNTIL, SPY_FEE, OPEN_KEYS, OPEN_FROM };
+module.exports = { applyUpdate, yearOfDividends, validate, reportMarkdown, commitMessage, lastClosedDay, lastOpenedDay, nyClock, MIRRORS, PRICE_ONLY, VERIFY_DAYS, REVISE_DAYS, RF_EXACT_UNTIL, SPY_FEE, OPEN_KEYS, OPEN_FROM };

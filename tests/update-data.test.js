@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { Core, DATA, ROOT } = require('./helpers/site.js');
 const codec = require('../scripts/data/codec.js');
-const { applyUpdate, validate, reportMarkdown, commitMessage, lastClosedDay, lastOpenedDay, nyClock, MIRRORS, PRICE_ONLY, SPY_FEE, OPEN_KEYS, OPEN_FROM } = require('../scripts/data/update.js');
+const { applyUpdate, yearOfDividends, validate, reportMarkdown, commitMessage, lastClosedDay, lastOpenedDay, nyClock, MIRRORS, PRICE_ONLY, SPY_FEE, OPEN_KEYS, OPEN_FROM } = require('../scripts/data/update.js');
 
 const N = Core.N;
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -89,8 +89,8 @@ test('cutting off the last week and updating again reproduces the stored data', 
   const redo = (mNext === mCut ? mCut : mNext) - m0;
   assert.deepEqual(data.spx.D.slice(0, redo), DATA.spx.D.slice(0, redo));
   for (let j = redo; j < DATA.spx.D.length; j++) assert.ok(Math.abs(data.spx.D[j] / DATA.spx.D[j] - 1) < 0.15, `S&P 500 dividend of ${codec.monthIso(m0 + j)}`);
-  const src = fixtures(N - 1 - k - 30, N - 1); const spy = src.etf.SPY.bars; const t = codec.dayNum(DATA.asOf);
-  const ttm = spy.filter(x => codec.dayNum(x.date) > t - 365 && codec.dayNum(x.date) <= t).reduce((s2, x) => s2 + x.div, 0);
+  const src = fixtures(N - 1 - k - 30, N - 1); const spy = src.etf.SPY.bars;
+  const ttm = spy.filter(x => x.div > 0).slice(-4).reduce((s2, x) => s2 + x.div, 0);
   assert.equal(data.spx.D[data.spx.D.length - 1], Math.round((ttm / spy[spy.length - 1].close + SPY_FEE) * Math.round(Core.spxPrice[N - 1] * 100)));
   assert.ok(Math.abs(data.spx.D[data.spx.D.length - 1] / DATA.spx.D[DATA.spx.D.length - 1] - 1) < 0.15);
   assert.equal(data.rfThrough, DATA.asOf);
@@ -514,4 +514,12 @@ test('a monthly payer without a distribution in a month the download covers is f
   assert.deepEqual(missingDistributions(bars), ['2026-12'], 'November has one; October\'s first week is not covered');
   assert.deepEqual(missingDistributions(bars.slice(0, -1)), [], 'December\'s first week not over in the download yet');
   assert.deepEqual(missingDistributions(bars.map(b => (b.date === '2026-12-01' ? bar(b.date, 0.31) : b))), []);
+});
+
+test('a year of SPY dividends is its last four, whatever weekday the ex-dates fall on', () => {
+  const q = [['2024-12-20', 1.9], ['2025-03-21', 1.6], ['2025-06-20', 1.7], ['2025-09-19', 1.8], ['2025-12-19', 2.0], ['2026-03-20', 1.7], ['2026-06-18', 1.8], ['2026-09-18', 1.9], ['2026-12-18', 2.1]];
+  const spy = new Map(); for (let d = codec.dayNum('2024-06-03'); d <= codec.dayNum('2026-12-31'); d++) spy.set(d, { div: 0 }); for (const [d, v] of q) spy.get(codec.dayNum(d)).div = v;
+  const y = (d) => Math.round(yearOfDividends(spy, codec.dayNum(d)) * 100) / 100;
+  assert.equal(y('2026-12-18'), 7.5, 'on the ex-date, a day earlier in the month than the year before: four, not five'); assert.equal(y('2026-12-17'), 7.4); assert.equal(y('2026-12-31'), 7.5);
+  assert.equal(y('2025-12-18'), 7, 'four up to the day before'); assert.throws(() => yearOfDividends(spy, codec.dayNum('2025-06-30')), /too short/);
 });
