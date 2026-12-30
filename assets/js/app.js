@@ -113,10 +113,10 @@
   App.goStudy = function (sid) {
     App.show('research', { noScroll: true }); let n = 0, calm = 0, stop = false; const evs = ['wheel', 'touchstart', 'keydown', 'pointerdown'], quit = () => { stop = true; for (const e of evs) root.removeEventListener(e, quit); };
     const step = () => {
-      const el = document.getElementById(sid); if (!el || stop || n > 40 || App.current !== 'research') return quit();
+      const el = document.getElementById(sid); if (!el || stop || n > 60 || App.current !== 'research') return quit();
       const gap = el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0), end = root.innerHeight + root.scrollY >= document.documentElement.scrollHeight - 2;
       if (Math.abs(gap) > 6 && !(end && gap > 0)) { el.scrollIntoView({ behavior: n ? 'auto' : 'smooth', block: 'start' }); calm = 0; } else if (++calm > 6) return quit();
-      setTimeout(step, n++ ? 200 : 900);
+      requestAnimationFrame(() => setTimeout(step, n++ ? 160 : 800)); // a frame in between: the studies fill in on frames, which a busy phone delays
     };
     setTimeout(() => { for (const e of evs) root.addEventListener(e, quit, { passive: true }); step(); }, 80);
   };
